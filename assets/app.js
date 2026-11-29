@@ -67,7 +67,7 @@ function render(){if(!allowedTab([tab]))tab=tabList().find(allowedTab)[0];$('#na
 const L=data(),fl=analyze(L);let h='';
 if(!L.length)h=`<div class="warn">Дані не завантажено. Таблиця має бути доступна «усім, хто має посилання» (перегляд) — або імпортуйте .xlsx у вкладці «Налаштування», або підключіть Apps Script.${Object.values(status).find(v=>typeof v=='string')?'<br>Помилка: '+esc(Object.values(status).find(v=>typeof v=='string')):''}</div>`;
 h+=({ov:vOv,un:vUn,rg:vRg,is:vIs,st:vSt})[tab](L,fl);const o={};document.querySelectorAll('.mod').forEach(e=>o[e.dataset.id]=e.getBoundingClientRect());$('#app').innerHTML=h;
-document.querySelectorAll('.mod').forEach(e=>{const a=o[e.dataset.id];if(!a||!e.animate)return;const b=e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(dx||dy)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})});cnt()}
+document.querySelectorAll('.mod').forEach(e=>{const a=o[e.dataset.id];if(!a||!e.animate)return;const b=e.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;if(dx||dy)e.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:240,easing:'cubic-bezier(.2,.8,.2,1)'})});cnt();afterRender()}
 function kpi(l,v,s,c=''){return`<div class="card kpi"><div class="l">${l}</div><div class="v ${c}" data-v="${v}">${v}</div><div class="s">${s||''}</div></div>`}
 let lay=ld('lay',{});if(!lay.tabs)lay={tabs:{ov:{order:lay.order||[],hidden:lay.hidden||[],size:Object.fromEntries(Object.entries(lay.size||{}).map(([k,v])=>[k,[v,0]]))}},custom:lay.custom||[],presets:{},edit:!!lay.edit};lay.presets=lay.presets||{};lay.custom=lay.custom||[];
 const mgT=t=>Object.values(t||{}).forEach(x=>Object.values(x.size||{}).forEach(z=>{z[0]=z[0]*2}));
@@ -102,7 +102,7 @@ function flip(fn,ex){const els=[...document.querySelectorAll('.mod')].filter(e=>
 function layout(M){const T=LT(),ids=M.map(m=>m.id),by=Object.fromEntries(M.map(m=>[m.id,m])),ed=lay.edit,ord=[...T.order.filter(i=>ids.includes(i)),...ids.filter(i=>!T.order.includes(i))];window._ord=ord;window._M=M;const ps=Object.keys(lay.presets);
 let h=`<div class="tools lt"><button class="btn ${ed?'pr':''}" onclick="lay.edit=!lay.edit;sl();render()">${ic('lay')} ${ed?'Готово':'Макет'}</button>`+(ed?`<button class="btn" onclick="addMod()">＋ Модуль</button><button class="btn" onclick="savePre()">💾 Зберегти макет</button>${ps.length?`<select onchange="loadPre(this.value)"><option value="">Завантажити…</option>${ps.map(p=>`<option>${esc(p)}</option>`).join('')}</select>`:''}<button class="btn" onclick="expLay()">⇩ Файл</button><label class="btn">⇧ Файл<input type="file" accept=".json" hidden onchange="impLay(this.files[0])"></label><button class="btn dg" onclick="resetLay()">Скинути</button><span class="mu hint">Тягніть картки · тягніть краї й кут — розмір; двічі клацніть нижній край — висота за вмістом</span>`:'<span class="mu hint">Затисніть блок мишею й перетягніть куди завгодно</span>')+`</div><div class="mg">`;
 h+=ord.filter(i=>!T.hidden.includes(i)).map(i=>{const m=by[i],z=T.size[i]||[],w=z[0]||m.w*2,hh=z[1]?(z[1]>30?z[1]:z[1]*74-14):0;return`<div class="mod${ed?' ed':''}" data-id="${esc(i)}" style="grid-column:span ${w};${hh?'height:'+hh+'px':''}">${ed?'<button class="btn dg mx" onclick="hm(this)">✕</button><i class="rz rx" data-d="x"></i><i class="rz ry" data-d="y"></i><i class="rz rc" data-d="xy"></i>':''}${m.h}</div>`}).join('');return h+'</div>'}
-function vOv(L,fl){return layout(allMods(L,fl).filter(m=>!(H('agent')&&['k_ag','k_noag','m_agv'].includes(m.id))))}
+function vOv(L,fl){const d=window._hd=heroData(L,fl);return heroHTML(d)+'<section class="modsec">'+layout(allMods(L,fl).filter(m=>!(H('agent')&&['k_ag','k_noag','m_agv'].includes(m.id))))+'</section>'}
 function hm(b){const i=b.closest('.mod').dataset.id,k=lay.custom.findIndex(c=>c.id==i);if(k>=0)lay.custom.splice(k,1);else LT().hidden.push(i);sl();render()}
 function sm(i){const T=LT();T.hidden=T.hidden.filter(x=>x!=i);sl();$('#dlg').close();render()}
 function savePre(){const n=prompt('Назва макета:');if(!n)return;lay.presets[n]=JSON.parse(JSON.stringify({tabs:lay.tabs,custom:lay.custom,v:2}));sl();render()}
@@ -177,7 +177,7 @@ return`<div class="grid two"><div class="card"><h2>Джерело даних</h2
 <div class="intro-set"><label class="ck"><input type="checkbox" id="sin" ${cfg.intro!==false?'checked':''}> Вступна анімація «рій стрілок»</label>
 <div class="fm"><label>Швидкість: <b id="vsp">${cfg.introSpeed||2}×</b><input type="range" min="0.5" max="4" step="0.1" value="${cfg.introSpeed||2}" oninput="introSet('introSpeed',+this.value)"></label>
 <label>Кількість стрілок: <b id="vct">${cfg.introCount||6}</b><input type="range" min="1" max="12" step="1" value="${cfg.introCount||6}" oninput="introSet('introCount',+this.value)"></label>
-<label>Колір стрілок<input type="color" value="${cfg.introColor||'#34f5b0'}" oninput="introSet('introColor',this.value)"></label>
+<label>Колір стрілок<input type="color" value="${cfg.introColor||'#e8552d'}" oninput="introSet('introColor',this.value)"></label>
 <div style="align-self:end"><button type="button" class="btn" onclick="swarm()">▶ Показати</button></div></div></div><button class="btn pr" onclick="saveSrc()">Зберегти й оновити</button>
 <p class="mu">Таблиця має бути відкрита «усім, хто має посилання → Читач». Дані читаються наживо, а ваші правки/додавання/видалення тут зберігаються в браузері поверх таблиці.</p>
 ${s.length?`<div class="warn">Не вдалося прочитати ${s.length} аркуш(ів): ${s.map(x=>esc(x[0])).join('; ')}</div>`:''}</div>
@@ -204,8 +204,8 @@ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{typ
 /* ---- Swarm intro: рій курсорів «збирає» дашборд ---- */
 async function swarm(){
 if(window._sw||!document.body.animate)return document.body.classList.remove('sw-pre');
-window._sw=1;let ab=false;const sp=Math.max(.3,+cfg.introSpeed||2),col=cfg.introColor||'#34f5b0',D=ms=>Math.max(90,ms/sp),B=document.body,T=(x,y)=>`translate(${x}px,${y}px)`,E='cubic-bezier(.5,0,.2,1)',fin=a=>a.finished.catch(()=>{}),wait=ms=>new Promise(r=>setTimeout(r,ms));
-const els=[...document.querySelectorAll('header h1,header nav,header .st,header .btn,.lt,.mod,#app>.grid>.card')];
+window._sw=1;let ab=false;const sp=Math.max(.3,+cfg.introSpeed||2),col=cfg.introColor||'#e8552d',D=ms=>Math.max(90,ms/sp),B=document.body,T=(x,y)=>`translate(${x}px,${y}px)`,E='cubic-bezier(.5,0,.2,1)',fin=a=>a.finished.catch(()=>{}),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const els=[...document.querySelectorAll('header h1,header nav,header .st,header .btn,.lt,.mod,.hero .pills,.hero .big,.hero .cap,.hc,#app>.grid>.card')];
 els.forEach(e=>e.style.opacity=0);B.classList.remove('sw-pre');
 const ov=document.createElement('div');ov.id='sw';ov.style.setProperty('--sc',col);B.appendChild(ov);
 const n=Math.max(1,Math.min(+cfg.introCount||6,12,els.length)),cs=[...Array(n)].map((_,i)=>{const el=document.createElement('div');el.className='swc';
@@ -282,5 +282,49 @@ if(i==null){if(!/^[a-z0-9_.-]{3,}$/i.test(lg))return er('Логін: щонай�
 else{const x=users[i];if(!adm&&x.admin&&users.filter(y=>y.admin).length<2)return er('Має лишитися хоча б один адміністратор');if(pw){if(pw.length<6)return er('Пароль: щонайменше 6 символів');x.h=dg(x.u,pw)}x.admin=adm;x.perms=perms;if(x===me)tokStore(localStorage.getItem('pcinv.auth')!=null)}
 saveU();$('#dlg').close();applyPerms();render()}
 function delUser(i){const x=users[i];if(x===me||(x.admin&&users.filter(y=>y.admin).length<2))return;if(confirm('Видалити користувача '+x.u+'?')){users.splice(i,1);saveU();render()}}
-function start(){applyPerms();const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋ '+me.u;lb.title='Вийти';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();}
+/* ---- hero: показники + 3D-сцена ---- */
+/* координати міст приблизні — за потреби уточніть */
+const CITY={'Рівне':[50.62,26.25],'Дубно':[50.40,25.75],'Млинів':[50.52,25.62],'Радивилів':[50.13,25.26],'Острог':[50.33,26.51],'Здолбунів':[50.51,26.26],'Демидівка':[50.50,25.93],'Мізоч':[50.55,26.13],'Клевань':[50.74,25.96],'Козин':[50.37,25.60],'Острожець':[50.30,26.38],'Сарни':[51.34,26.60],'Березне':[51.00,26.75],'Рокитно':[51.34,27.21],'Володимирець':[51.43,26.15],'Вараш':[51.33,25.86],'Зарічне':[51.82,26.08],'Дубровиця':[51.57,26.57],'Корець':[50.62,27.15],'Гоща':[50.69,26.45],'Костопіль':[50.88,26.46],'Рафалівка':[51.19,25.67],'Деражне':[50.60,26.40],'Моквин':[50.64,26.07],'Соснове':[51.31,26.52],'Степань':[51.17,26.28]};
+const MET={
+cov:{n:'Покриття агентом',code:'AG',f:'%',cap:'ПК із встановленим агентом захисту',worst:'min',val:s=>pc(s.a,s.t),bad:r=>!agOf(r)},
+lin:{n:'Частка Linux',code:'LX',f:'%',cap:'ПК під керуванням Linux',worst:'min',val:s=>pc(s.l,s.t),bad:r=>osOf(r)!='Linux'},
+iss:{n:'ПК із зауваженнями',code:'!',f:'',cap:'ПК потребують уваги',worst:'max',val:(s,l,fl)=>l.filter(r=>fl.get(r.id)?.length).length,bad:(r,fl)=>!!fl.get(r.id)?.length}};
+let HS={m:'cov',c:''};
+const cityOf=u=>{if(u=='ГУ'||/^(АР|ЧЗ)/.test(u))return'Рівне';const m=u.match(/\((?:смт\.?|с-ще\.?|м\.?|с\.?)\s*([^)]+)\)/i),c=m&&m[1].trim();return CITY[c]?c:'Рівне'};
+const shortU=u=>col(u).replace(/\s*\(.*\)/,''),CH='<svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+function heroData(L,fl){if(H('agent')&&HS.m=='cov')HS.m='lin';const M=MET[HS.m],by={};
+L.forEach(r=>{const c=cityOf(r.unit);(by[c]=by[c]||[]).push(r)});if(HS.c&&!by[HS.c])HS.c='';
+const cities=Object.keys(by).sort((a,b)=>by[b].length-by[a].length),scope=HS.c?by[HS.c]:L,V=l=>M.val(stat(l),l,fl),pcs={},
+tip=r=>[H('person')?'':(r.person||r.pos),H('model')?'':r.model].filter(Boolean).join(' · ').slice(0,60)||'ПК';
+cities.forEach(c=>pcs[c]=by[c].map(r=>({bad:!!M.bad(r,fl),tip:tip(r)})));
+return{M,by,cities,scope,V,L,fl,pcs,pins:cities.map(c=>({name:c,lat:CITY[c][0],lon:CITY[c][1],label:V(by[c])+M.f}))}}
+function heroHTML(d){const{M,by,cities,scope,V,L,fl}=d,s=stat(scope),val=V(scope),diff=val-V(L),um={};
+scope.forEach(r=>(um[r.unit]=um[r.unit]||[]).push(r));
+const us=Object.keys(um).sort((a,b)=>um[b].length-um[a].length),vals=us.slice(0,14).map(u=>V(um[u])),mx=Math.max(1,...vals),
+wi=vals.length?vals.indexOf(M.worst=='min'?Math.min(...vals):Math.max(...vals)):-1,bu=us.map(u=>um[u].filter(r=>M.bad(r,fl)).length),
+k=bu.filter(x=>x>0).length,top=us.slice(0,7),tm=Math.max(1,...top.map(u=>um[u].length)),
+hi=bu.length?us[bu.indexOf(Math.max(...bu))]:'',lo=bu.length?us[bu.indexOf(Math.min(...bu))]:'',avg=bu.length?(bu.reduce((a,b)=>a+b,0)/bu.length).toFixed(1):0,
+dd=(id,ico,lab,items)=>`<div class="dd" data-dd="${id}"><button class="pill" type="button">${ico}<span>${esc(lab)}</span>${CH}</button><div class="ddm">${items}</div></div>`,
+mi=Object.entries(MET).filter(([q])=>!(q=='cov'&&H('agent'))).map(([q,m])=>`<button type="button" class="${q==HS.m?'on':''}" data-m="${q}"><span class="cd">${m.code}</span>${m.n}</button>`).join(''),
+ci=`<button type="button" class="${HS.c?'':'on'}" data-c=""><span class="cd">ALL</span>Усі міста<span class="n">${L.length}</span></button>`+cities.map(c=>`<button type="button" class="${c==HS.c?'on':''}" data-c="${esc(c)}"><span class="cd">${esc(c.slice(0,2).toUpperCase())}</span>${esc(c)}<span class="n">${by[c].length}</span></button>`).join('');
+const c1=`<div class="hc"><div class="hh"><span>${M.n}</span><span class="bd">${M.f&&HS.c?(diff>0?'+':'')+diff+' pts':scope.length+' ПК'}</span></div><div class="hv">${val}${M.f}</div><div class="hs">${HS.c?(M.f?'відносно середнього по області':'у вибраному місті'):'по всіх підрозділах'}</div>
+<div class="bars">${vals.map((v,i)=>`<i class="${i==wi?'c':''}" style="--h:${M.f?Math.max(12,v):Math.max(12,v/mx*100)}%;--i:${i}" title="${esc(shortU(us[i]))}: ${v}${M.f}"></i>`).join('')}</div>
+<div class="s3"><div><span>ПК</span><b>${s.t}</b></div><div><span>Linux</span><b>${s.l}</b></div><div><span>Windows</span><b>${s.w}</b></div></div></div>`,
+c2=`<div class="hc"><div class="hh"><span>Потребують уваги</span><span class="bd">${us.length} підрозділів</span></div><div class="hv">${k} із ${us.length}</div><div class="hs">підрозділів мають проблемні ПК</div>
+<div class="pbs">${top.map((u,i)=>`<div><i class="${bu[i]>0?'c':''}" style="--h:${Math.max(22,um[u].length/tm*100)}%;--i:${i}"></i><em>${esc(shortU(u).slice(0,8))}</em></div>`).join('')}</div>
+<div class="s3"><div><span>Найбільше</span><b>${esc(hi?shortU(hi).slice(0,10)+' '+Math.max(...bu):'—')}</b></div><div><span>Найменше</span><b>${esc(lo?shortU(lo).slice(0,10)+' '+Math.min(...bu):'—')}</b></div><div><span>Середнє</span><b>${avg}</b></div></div></div>`,
+c3=`<div class="hc"><div class="hh"><span>Операційні системи</span><span class="bd">${s.t} ПК</span></div><div class="hv">${pc(s.l,s.t)}%</div><div class="hs">працюють під Linux</div>
+<div class="seg"><i style="width:${pc(s.l,s.t)}%;background:#2a2a30"></i><i style="width:${pc(s.w,s.t)}%;background:#c3c3cb"></i><i style="width:${Math.max(0,100-pc(s.l,s.t)-pc(s.w,s.t))}%;background:var(--ac)"></i></div>
+<div class="s3"><div><span>Linux</span><b>${s.l}</b></div><div><span>Windows</span><b>${s.w}</b></div><div><span>Невідомо</span><b>${s.u}</b></div></div></div>`;
+return`<section class="hero"><div class="hl"><div class="pills">${dd('m',ic('ov'),M.n,mi)}${dd('c',ic('un'),HS.c||'Усі міста',ci)}</div><div class="big" id="bigv" data-v="${val}" data-f="${M.f}">${val}${M.f}</div><div class="cap">${M.cap} · ${scope.length} ПК${HS.c?' · '+esc(HS.c):''}</div></div><div class="hcards">${c1}${c2}${c3}</div></section>`}
+document.addEventListener('click',e=>{const p=e.target.closest?.('.pill');document.querySelectorAll('.dd.open').forEach(x=>{if(!p||x!==p.parentElement)x.classList.remove('open')});
+if(p){p.parentElement.classList.toggle('open');return}const it=e.target.closest?.('.ddm button');if(it){if(it.dataset.m)HS.m=it.dataset.m;if('c' in it.dataset)HS.c=it.dataset.c;render()}});
+function reveal(){window._seen=window._seen||new Set();const io='IntersectionObserver'in window?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');window._seen.add(en.target.dataset.id);io.unobserve(en.target)}}),{threshold:.06}):null;
+document.querySelectorAll('.modsec .mod').forEach((e,i)=>{e.classList.add('rv');if(!io||window._seen.has(e.dataset.id)){e.classList.add('in');return}e.style.transitionDelay=Math.min(i,8)*45+'ms';io.observe(e)})}
+function animBig(){const e=document.getElementById('bigv');if(!e)return;const to=+e.dataset.v,f=e.dataset.f,from=window._bv??0;window._bv=to;if(from===to)return;const t0=performance.now();
+(function s(t){const p=Math.min(1,(t-t0)/900),k=1-Math.pow(1-p,3);e.textContent=Math.round(from+(to-from)*k)+f;if(p<1&&e.isConnected)requestAnimationFrame(s)})(t0)}
+function afterRender(){document.body.classList.toggle('ov',tab=='ov');const st=window.Stage;
+if(st&&document.body.classList.contains('has3d')){if(tab=='ov'&&window._hd){st.setData({pins:_hd.pins,pcs:_hd.pcs});st.focus(HS.c||null);st.show(true)}else st.show(false)}
+if(tab=='ov'){reveal();animBig()}}
+function start(){applyPerms();if(window.Stage&&Stage.init(document.getElementById('stage'))){document.body.classList.add('has3d');Stage.onPick=n=>{HS.c=n;render()}}const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋';lb.title='Вийти ('+me.u+')';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();}
 if(authed()){document.body.classList.remove('lock');start()}else login(start);
