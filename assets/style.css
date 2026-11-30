@@ -98,6 +98,6 @@ body.lock header,body.lock main{visibility:hidden}
 #lg.out{opacity:0;transition:opacity .6s .15s}
 .btn.ld{pointer-events:none;opacity:.85}.btn.ld:after{content:"";width:14px;height:14px;border:2px solid #03110b44;border-top-color:#03110b;border-radius:50%;animation:spn .6s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}
 .ck,.fm label.ck{flex-direction:row!important;align-items:center;display:inline-flex!important;gap:6px;margin:4px 14px 4px 0;color:var(--t)!important;font-size:13px!important}
-body.h-person .tw.rg tr>:nth-child(3),body.h-model .tw.rg tr>:nth-child(4),body.h-model .tw.rg tr>:nth-child(5),body.h-inv .tw.rg tr>:nth-child(6),body.h-agent .tw.rg tr>:nth-child(8),body.h-net .tw.rg tr>:nth-child(9),body.h-note .nt,body.noedit .ed-only{display:none}
+
 
 input[type=range]{padding:0;accent-color:var(--g)}input[type=color]{padding:2px;height:34px;width:72px;cursor:pointer}.intro-set{margin-bottom:14px}
