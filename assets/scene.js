@@ -2,7 +2,7 @@
    Потребує assets/geo.js (контури). Глобальний об'єкт Stage. */
 (function(){
 'use strict';
-const D2R=Math.PI/180,K=.1,L0=50.981,O0=26.416,COS0=Math.cos(L0*D2R),NC=48;
+const D2R=Math.PI/180,K=.1,L0=50.981,O0=26.416,COS0=Math.cos(L0*D2R),NC=26;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),eio=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,eo=t=>1-Math.pow(1-t,3),ss=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};

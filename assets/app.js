@@ -45,7 +45,7 @@ function auto(){clearInterval(timer);if(cfg.every>0)timer=setInterval(()=>{if(sr
 function importFile0(f){const rd=new FileReader();rd.onload=e=>{const wb=XLSX.read(e.target.result,{type:'array'});let all=[];
 wb.SheetNames.forEach(n=>{let u=cfg.units.find(x=>col(x.name)==col(n));if(!u){u={name:n,group:'Інше'}}
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});const rc=parse(rows,u);if(rc.length){all.push(...rc);if(!cfg.units.includes(u))cfg.units.push(u)}});
-base=all;src='file';normUnits();dot('ld','Із файлу: '+f.name);render()};rd.readAsArrayBuffer(f)}
+base=all;src='file';sv('cfg',cfg);dot('ld','Із файлу: '+f.name);render()};rd.readAsArrayBuffer(f)}
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Не вдалося завантажити бібліотеку XLSX'));document.head.appendChild(s)})}
 function importFile(f){if(f)loadXLSX().then(()=>importFile0(f)).catch(e=>alert(e.message))}
 /* ---------- derived ---------- */
@@ -53,8 +53,7 @@ const osOf=r=>r.win&&r.win!='-'?'Windows':r.ubu&&r.ubu!='-'?'Linux':'Невід�
 const agOf=r=>/так/i.test(r.agent)||!!r.ver||/trelix|cortex/i.test(r.agent);
 const verOf=r=>r.ver||(/так/i.test(r.agent)?'':r.agent)||'';
 const nm=s=>String(s||'').replace(/[^0-9a-f]/gi,'').toUpperCase();
-function data(){const d=new Set(ov.del),gm={},rk=unitRank();cfg.units.forEach(u=>gm[col(u.name)]=u.group||'Інше');base.forEach(r=>{r.group=gm[r.unit]||r.group||'Інше'});
-return base.filter(r=>!d.has(r.id)).map(r=>ov.edit[r.id]?{...r,...ov.edit[r.id]}:r).concat(ov.add.map(r=>({...r,group:gm[r.unit]||r.group||'Інше'}))).sort((a,b)=>(rk[a.unit]??9999)-(rk[b.unit]??9999))}
+function data(){const d=new Set(ov.del);return base.filter(r=>!d.has(r.id)).map(r=>ov.edit[r.id]?{...r,...ov.edit[r.id]}:r).concat(ov.add)}
 function analyze(L){const mac={},ip={},inv={},fl=new Map();
 L.forEach(r=>{const a=nm(r.mac);if(a.length>=12)(mac[a]=mac[a]||[]).push(r);const p=col(r.ip);if(/^\d+\.\d+\.\d+\.\d+$/.test(p))(ip[p]=ip[p]||[]).push(r);const v=col(r.inv);if(v&&!/^(б\/н|-)$/i.test(v))(inv[v]=inv[v]||[]).push(r)});
 L.forEach(r=>{const f=[],o=osOf(r);if(o=='Невідомо')f.push(['Немає ОС','o']);if(!agOf(r))f.push(['Немає агента','r']);if(!col(r.ip))f.push(['Немає IP','o']);if(!nm(r.mac))f.push(['Немає MAC','o']);
@@ -149,7 +148,7 @@ document.addEventListener('dblclick',e=>{const h=e.target.closest?.('.ry,.rc');i
 document.addEventListener('click',e=>{if(window._nc){e.stopPropagation();e.preventDefault()}},true);
 document.addEventListener('pointermove',e=>{if(document.body.classList.contains('rsz')||document.body.classList.contains('mvg'))return;const c=e.target.closest?.('.card');if(c){const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')}});
 function cnt(){window._kv=window._kv||{};document.querySelectorAll('.kpi .v[data-v]').forEach(e=>{const k=e.closest('.mod')?.dataset.id||e.dataset.v,to=+e.dataset.v,from=window._kv[k];window._kv[k]=to;if(isNaN(to)||from===to)return;const f0=from??0,t0=performance.now();(function s(t){const p=Math.min(1,(t-t0)/600),q=1-Math.pow(1-p,3);e.textContent=Math.round(f0+(to-f0)*q);if(p<1)requestAnimationFrame(s)})(t0)})}
-function groups(){const g={};groupOrder().forEach(x=>g[x]=[]);unitList().forEach(u=>{const k=u.group||'Інше';(g[k]=g[k]||[]).push(col(u.name))});data().forEach(r=>{const k=r.group||'Інше';g[k]=g[k]||[];if(!g[k].includes(r.unit))g[k].push(r.unit)});Object.keys(g).forEach(k=>{if(!g[k].length)delete g[k]});return g}
+function groups(){const g={};cfg.units.forEach(u=>(g[u.group||'Інше']=g[u.group||'Інше']||[]).push(col(u.name)));data().forEach(r=>{g[r.group||'Інше']=g[r.group||'Інше']||[];if(!g[r.group||'Інше'].includes(r.unit))g[r.group||'Інше'].push(r.unit)});return g}
 function vUn(L,fl){const gs=groups();return layout(Object.keys(gs).map(g=>{const x=stat(L.filter(r=>r.group==g));
 return{id:'g:'+g,t:g,w:12,h:`<div class="card"><div class="gh"><b>${esc(g)}</b><span>${x.t} ПК · Linux ${pc(x.l,x.t)}% · Windows ${pc(x.w,x.t)}% · агент ${pc(x.a,x.t)}%</span></div><div class="ug">${gs[g].map(n=>{const ul=L.filter(r=>r.unit==n),s=stat(ul),bad=ul.filter(r=>fl.get(r.id)?.length).length,e=status[n];
 return`<div class="uc ucard" onclick="F={...F,u:'${esc(n).replace(/'/g,"\\'")}',pg:0};tab='rg';render()"><div class="h"><span>${esc(n)}</span><span>${s.t}</span></div>${sbar(s)}<div class="mu" style="margin-top:8px">🐧 ${s.l} · 🪟 ${s.w} · ❔ ${s.u} · 🛡 ${pc(s.a,s.t)}%</div>${bad?`<div style="margin-top:6px"><span class="tag to">${bad} із зауваженнями</span></div>`:''}${typeof e=='string'?`<div style="margin-top:6px"><span class="tag tr">помилка: ${esc(e)}</span></div>`:''}</div>`}).join('')}</div></div>`}}))}
@@ -173,15 +172,13 @@ const setView=v=>{F.v=v;sv('view',v);F.pg=0;render()},fchip=(k,v)=>{F[k]=F[k]==v
 function vRg(L,fl){const HK=hk(),v=F.v||ld('view','grid');
 let R=L.filter(r=>{const q=F.q.toLowerCase();return(!F.u||r.unit==F.u)&&(!F.o||osOf(r)==F.o)&&(!F.a||(F.a=='y')==agOf(r))&&(!F.i||(F.i=='*'?fl.get(r.id).length:fl.get(r.id).some(x=>x[0]==F.i)))&&(!q||FIELDS.some(([k])=>!HK.has(k)&&String(r[k]||'').toLowerCase().includes(q)))});
 R.forEach(r=>r._st=stOf(r,fl.get(r.id)).k);
-const rkm=unitRank();SORT.unit=r=>String(rkm[r.unit]??9999).padStart(5,'0');const sf=SORT[F.sk]||SORT.unit;R.sort((a,b)=>String(sf(a)).localeCompare(String(sf(b)),'uk',{numeric:true})*F.sd);
+const sf=SORT[F.sk]||SORT.unit;R.sort((a,b)=>String(sf(a)).localeCompare(String(sf(b)),'uk',{numeric:true})*F.sd);
 const P=v=='grid'?24:14,pages=Math.max(1,Math.ceil(R.length/P));if(F.pg>=pages)F.pg=0;const V=R.slice(F.pg*P,F.pg*P+P),s=stat(R),nf=R.filter(r=>fl.get(r.id).length).length;
-const cnt={},gs=groups();L.forEach(r=>cnt[r.unit]=(cnt[r.unit]||0)+1);
-const uitems=`<button type="button" class="${F.u?'':'on'}" data-u=""><span class="cd">ALL</span><span class="t">Усі підрозділи</span><span class="n">${L.length}</span></button>`+Object.keys(gs).map(g=>`<div class="dgh">${esc(g)}</div>`+gs[g].map(u=>`<button type="button" class="${u==F.u?'on':''}" data-u="${esc(u)}"><span class="cd">${esc(unitCode(u))}</span><span class="t">${esc(shortU(u))}<em>${esc(cityOf(u))}</em></span><span class="n">${cnt[u]||0}</span></button>`).join('')).join('');
-const th=(k,n)=>`<th onclick="F.sd=F.sk=='${k}'?-F.sd:1;F.sk='${k}';render()">${n}${F.sk==k?(F.sd>0?' ▲':' ▼'):''}</th>`;
+const units=[...new Set(L.map(r=>r.unit))],th=(k,n)=>`<th onclick="F.sd=F.sk=='${k}'?-F.sd:1;F.sk='${k}';render()">${n}${F.sk==k?(F.sd>0?' ▲':' ▼'):''}</th>`;
 const sel=(k,o,all)=>`<select onchange="F.${k}=this.value;F.pg=0;render()"><option value="">${all}</option>${o.map(([x,t])=>`<option value="${esc(x)}" ${F[k]==x?'selected':''}>${esc(t)}</option>`).join('')}</select>`;
 const chip=(ico,n,l,on,act,cl='')=>`<button type="button" class="kc ${cl} ${on?'on':''}" onclick="${act}"><span class="ki">${si(ico,19)}</span><span class="kt"><b>${n}</b><em>${l}</em></span></button>`;
 let h=`<div class="rgh"><div><h3 class="rgt">Реєстр ПК</h3><div class="rgs">${R.length===L.length?R.length+' ПК загалом':'Показано '+R.length+' із '+L.length+' ПК'}</div></div>
-<div class="rgf">${ddown('u',ic('un'),F.u?shortU(F.u):'Усі підрозділи',uitems,true)}${sel('o',[['Linux','Linux'],['Windows','Windows'],['Невідомо','ОС не вказана']],'Усі ОС')}${H('agent')?'':sel('a',[['y','З агентом'],['n','Без агента']],'Усі статуси')}${sel('i',[['*','Є зауваження'],...ISS.filter(issOk).map(x=>[x,x])],'Усі зауваження')}
+<div class="rgf">${sel('u',units.map(u=>[u,u]),'Усі підрозділи')}${sel('o',[['Linux','Linux'],['Windows','Windows'],['Невідомо','ОС не вказана']],'Усі ОС')}${H('agent')?'':sel('a',[['y','З агентом'],['n','Без агента']],'Усі статуси')}${sel('i',[['*','Є зауваження'],...ISS.filter(issOk).map(x=>[x,x])],'Усі зауваження')}
 <div class="vt"><button class="${v=='grid'?'on':''}" onclick="setView('grid')" title="Картки">${si(IC2.grid,17)}</button><button class="${v=='table'?'on':''}" onclick="setView('table')" title="Таблиця">${si(IC2.list,17)}</button></div></div></div>
 <div class="kp">${chip(IC2.pc,s.t,'Усього ПК',!F.o&&!F.a&&!F.i,"F={...F,o:'',a:'',i:'',pg:0};render()")}${chip(IC2.lin,s.l,'Linux',F.o=='Linux',"fchip('o','Linux')")}${chip(IC2.win,s.w,'Windows',F.o=='Windows',"fchip('o','Windows')")}${H('agent')?'':chip(IC2.ok,s.a,'З агентом',F.a=='y',"fchip('a','y')")+chip(IC2.no,s.t-s.a,'Без агента',F.a=='n',"fchip('a','n')",'cr')}${chip(IC2.warn,nf,'Із зауваженнями',F.i=='*',"fchip('i','*')",'cr')}</div>
 <div class="rgb"><label class="srch">${si(IC2.search,16)}<input placeholder="Пошук за назвою, MAC, особою…" value="${esc(F.q)}" oninput="F.q=this.value;F.pg=0;clearTimeout(window._t);window._t=setTimeout(()=>{render();const i=document.querySelector('.srch input');i.focus();i.setSelectionRange(99,99)},250)"></label><div class="sp"></div>
@@ -215,11 +212,12 @@ ${s.length?`<div class="warn">Не вдалося прочитати ${s.length}
 <div class="card"><h2>Резерв і імпорт</h2><p class="mu">Імпорт .xlsx (завантажений із Google Sheets: Файл → Завантажити) — запасний варіант без онлайн-доступу.</p><input type="file" accept=".xlsx,.xls" onchange="importFile(this.files[0])"><br><br>
 <button class="btn" onclick="exp()">⇩ Експорт CSV</button> <button class="btn dg" onclick="if(confirm('Скасувати всі локальні зміни?')){ov={edit:{},del:[],add:[]};sv('ov',ov);render()}">Скинути локальні зміни</button>
 <p class="mu">Локальних змін: правок ${Object.keys(ov.edit).length}, видалень ${ov.del.length}, додано ${ov.add.length}.</p></div>
-<div class="card" style="grid-column:1/-1"><h2>Підрозділи (аркуші)</h2><div class="tw"><table><tr><th>Підрозділ (аркуш)</th><th>Загін</th><th></th></tr>${cfg.units.map((u,i)=>`<tr><td>${esc(col(u.name))}</td><td><input list="gl" value="${esc(u.group||'')}" onchange="setGroup(${i},this.value)"></td><td style="white-space:nowrap"><button class="btn ib2" onclick="moveUnit(${i},-1)">↑</button> <button class="btn ib2" onclick="moveUnit(${i},1)">↓</button> <button class="btn dg ib2" onclick="delUnit(${i})">✕</button></td></tr>`).join('')}</table></div><datalist id="gl">${groupOrder().map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
-<div class="tools" style="margin-top:10px"><input id="nun" placeholder="Точна назва нового аркуша"><input id="ngr" placeholder="Загін (наприклад, 3 ДПРЗ)" list="gl"><button class="btn pr" onclick="addUnit()">＋ Додати підрозділ</button></div></div></div>`}
+<div class="card" style="grid-column:1/-1"><h2>Підрозділи (аркуші)</h2><div class="tw"><table><tr><th>Назва аркуша</th><th>Загін</th><th></th></tr>${cfg.units.map((u,i)=>`<tr><td>${esc(col(u.name))}</td><td><input value="${esc(u.group)}" onchange="cfg.units[${i}].group=this.value;sv('cfg',cfg)"></td><td><button class="btn dg" onclick="cfg.units.splice(${i},1);sv('cfg',cfg);refresh()">✕</button></td></tr>`).join('')}</table></div>
+<div class="tools" style="margin-top:10px"><input id="nun" placeholder="Точна назва нового аркуша"><input id="ngr" placeholder="Загін"><button class="btn pr" onclick="addUnit()">＋ Додати підрозділ</button></div></div></div>`}
 /* ---------- actions ---------- */
 function introSet(k,v){cfg[k]=v;sv('cfg',cfg);if(k=='introSpeed')$('#vsp').textContent=v+'×';if(k=='introCount')$('#vct').textContent=v}
 function saveSrc(){const v=$('#sid').value,m=v.match(/\/d\/([\w-]+)/);cfg.id=m?m[1]:v.trim();cfg.every=+$('#sev').value;cfg.api=$('#sapi').value.trim();cfg.cid=$('#scid').value.trim();cfg.intro=$('#sin').checked;sv('cfg',cfg);auto();refresh()}
+function addUnit(){const n=$('#nun').value.trim();if(!n)return;cfg.units.push({name:n,group:$('#ngr').value.trim()||'Інше'});sv('cfg',cfg);refresh()}
 function edit(id){if(!canEdit())return;const r=id?data().find(x=>x.id==id):{unit:F.u};const d=$('#dlg');
 d.innerHTML=`<h2>${id?'Редагування':'Новий ПК'}</h2><datalist id="ul">${cfg.units.map(u=>`<option value="${esc(col(u.name))}">`).join('')}</datalist><div class="fm">${FIELDS.filter(([k])=>!hk().has(k)).map(([k,n])=>`<label class="${k=='note'||k=='model'?'w':''}">${n}<input name="${k}" ${k=='unit'?'list="ul"':''} value="${esc(r[k])}"></label>`).join('')}</div>
 <div class="tools" style="margin-top:16px;justify-content:flex-end"><button class="btn" onclick="$('#dlg').close()">Скасувати</button><button class="btn pr" onclick="save('${id||''}')">Зберегти</button></div>`;d.showModal()}
@@ -295,7 +293,7 @@ function tabsCard(){const o=tabOrder();return`<div class="card" style="grid-colu
 /* settings: profile + users */
 function profCard(){return`<div class="card"><h2>Мій профіль</h2><p>Користувач: <b>${esc(me.u)}</b> · ${me.admin?'адміністратор':'користувач'}</p><div class="fm"><label>Поточний пароль<input id="po" type="password" autocomplete="current-password"></label><label>Новий пароль<input id="pn" type="password" autocomplete="new-password"></label><label>Повторіть новий пароль<input id="pr" type="password" autocomplete="new-password"></label></div><p id="pwm" class="mu"></p><button class="btn pr" onclick="chPw()">Змінити пароль</button></div>`}
 function usrCard(){const nm=(a,L)=>a.map(k=>L.find(t=>t[0]==k)?.[1]).filter(Boolean).join(', ')||'—';return`<div class="card" style="grid-column:1/-1"><h2>Користувачі та доступ</h2><div class="tw"><table><tr><th>Логін</th><th>Роль</th><th>Вкладки</th><th>Приховано</th><th>Редагування</th><th></th></tr>${users.map((x,i)=>`<tr><td>${esc(x.u)}</td><td>${x.admin?'<span class="tag tg">адмін</span>':'<span class="tag tm">користувач</span>'}</td><td class="mu">${x.admin?'усі':nm(x.perms.tabs,UTn())}</td><td class="mu">${x.admin?'—':nm(x.perms.hide,UH)}</td><td>${x.admin||x.perms.edit?'так':'ні'}</td><td style="white-space:nowrap"><button class="btn" onclick="userDlg(${i})">✎</button> ${x===me?'':`<button class="btn dg" onclick="delUser(${i})">✕</button>`}</td></tr>`).join('')}</table></div><div class="tools" style="margin-top:10px"><button class="btn pr" onclick="userDlg()">＋ Додати користувача</button></div></div>`}
-function vSt(){if(!me.admin)return`<div class="grid two">${profCard()}</div>`;const h=vSt0(),i=h.lastIndexOf('</div>');return(h.slice(0,i)+tabsCard()+grpCard()+geoCard()+syncCard()+usrCard()+h.slice(i)).replace('<div class="grid two">','<div class="grid two">'+profCard())}
+function vSt(){if(!me.admin)return`<div class="grid two">${profCard()}</div>`;const h=vSt0(),i=h.lastIndexOf('</div>');return(h.slice(0,i)+tabsCard()+usrCard()+h.slice(i)).replace('<div class="grid two">','<div class="grid two">'+profCard())}
 function chPw(){const m=$('#pwm'),o=$('#po').value,n=$('#pn').value,r=$('#pr').value,er=t=>{m.textContent=t;m.style.color='var(--r)'};
 if(dg(me.u,o)!==me.h)return er('Невірний поточний пароль');if(n.length<6)return er('Новий пароль: щонайменше 6 символів');if(n!==r)return er('Паролі не збігаються');
 me.h=dg(me.u,n);saveU();tokStore(localStorage.getItem('pcinv.auth')!=null);m.textContent='Пароль змінено ✓';m.style.color='var(--g)';['#po','#pn','#pr'].forEach(s=>$(s).value='')}
@@ -319,75 +317,36 @@ const MET={
 cov:{n:'Покриття агентом',code:'AG',f:'%',cap:'ПК із встановленим агентом захисту',worst:'min',val:s=>pc(s.a,s.t),bad:r=>!agOf(r)},
 lin:{n:'Частка Linux',code:'LX',f:'%',cap:'ПК під керуванням Linux',worst:'min',val:s=>pc(s.l,s.t),bad:r=>osOf(r)!='Linux'},
 iss:{n:'ПК із зауваженнями',code:'!',f:'',cap:'ПК потребують уваги',worst:'max',val:(s,l,fl)=>l.filter(r=>fl.get(r.id)?.length).length,bad:(r,fl)=>!!fl.get(r.id)?.length}};
-let HS={m:'cov',g:'',c:''};
-/* ---- загони та підрозділи: єдиний порядок для всього сайту ---- */
-const DEFG=['ГУ','3 ДПРЗ','5 ДПРЗ','АРЗ СП'];
-function groupOrder(){const o=(cfg.groupOrder||DEFG).slice();cfg.units.forEach(u=>{const g=u.group||'Інше';if(!o.includes(g))o.push(g)});return o}
-function unitList(){const go=groupOrder();return cfg.units.map((u,i)=>[u,i]).sort((a,b)=>go.indexOf(a[0].group||'Інше')-go.indexOf(b[0].group||'Інше')||a[1]-b[1]).map(x=>x[0])}
-function normUnits(){cfg.units=unitList();cfg.groupOrder=groupOrder().filter(g=>cfg.units.some(u=>(u.group||'Інше')==g));sv('cfg',cfg)}
-const unitRank=()=>{const m={};unitList().forEach((u,i)=>m[col(u.name)]=i);return m};
-function setGroup(i,g){const u=cfg.units.splice(i,1)[0];u.group=g.trim()||'Інше';let j=-1;cfg.units.forEach((x,k)=>{if((x.group||'Інше')==u.group)j=k});j<0?cfg.units.push(u):cfg.units.splice(j+1,0,u);normUnits();render()}
-function moveUnit(i,d){const j=i+d;if(j<0||j>=cfg.units.length||(cfg.units[j].group||'Інше')!=(cfg.units[i].group||'Інше'))return;[cfg.units[i],cfg.units[j]]=[cfg.units[j],cfg.units[i]];normUnits();render()}
-function delUnit(i){cfg.units.splice(i,1);normUnits();refresh()}
-function moveGroup(i,d){const o=groupOrder(),j=i+d;if(j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];cfg.groupOrder=o;normUnits();render()}
-function addUnit(){const n=$('#nun').value.trim();if(!n)return;const g=$('#ngr').value.trim()||'Інше';let j=-1;cfg.units.forEach((x,k)=>{if((x.group||'Інше')==g)j=k});const u={name:n,group:g};j<0?cfg.units.push(u):cfg.units.splice(j+1,0,u);normUnits();refresh()}
-/* ---- міста: координати з бази, ручні правки, умовне розміщення нових ---- */
-const APPROX=['Козин','Острожець','Рафалівка','Деражне','Моквин','Соснове','Степань','Квасилів'];
-CITY['Рокитне']=CITY['Рокитно'];Object.assign(CITY,{'Квасилів':[50.70,26.06],'Тинне':[50.601,26.185],'Тараканів':[50.380,25.708],'Великі Межирічі':[50.654,26.866],'Колоденка':[50.586,26.316],'Городище':[50.640,26.366],'Оржів':[50.800,26.120],'Здовбиця':[50.496,26.241]});
-const hash2=s=>{let h=2166136261;for(const x of s)h=Math.imul(h^x.charCodeAt(0),16777619);return h>>>0};
-const cityCoord=c=>(cfg.cities&&cfg.cities[c])||CITY[c]||null,fallbackPos=c=>{const h=hash2(c),a=(h%360)*Math.PI/180,r=.12+((h>>>8)%100)/100*.2;return[50.98+Math.sin(a)*r*1.4,26.42+Math.cos(a)*r*2]};
-function cityNames(){const rk=unitRank(),cr={};unitList().forEach(u=>{const c=cityOf(u.name);cr[c]=Math.min(cr[c]??9999,rk[col(u.name)])});data().forEach(r=>{const c=cityOf(r.unit);if(!(c in cr))cr[c]=9999});return Object.keys(cr).sort((a,b)=>cr[a]-cr[b]||a.localeCompare(b,'uk'))}
-function setCity(el){const tr=el.closest('tr'),c=tr.cells[0].textContent,[a,b]=[...tr.querySelectorAll('input')].map(x=>parseFloat(String(x.value).replace(',','.')));if(isFinite(a)&&isFinite(b)){(cfg.cities=cfg.cities||{})[c]=[a,b];sv('cfg',cfg);render()}}
-function resetCity(c){if(cfg.cities)delete cfg.cities[c];sv('cfg',cfg);render()}
-function geoCard(){const rows=cityNames().map(c=>{const o=cfg.cities&&cfg.cities[c],d=CITY[c],q=o||d,st=o?'<span class="tag tg">задано вручну</span>':d?(APPROX.includes(c)?'<span class="tag to">≈ наближено</span>':'<span class="tag tg">з бази</span>'):'<span class="tag tr">не задано — розміщено умовно</span>';
- return`<tr><td>${esc(c)}</td><td><input type="number" step="0.001" value="${q?q[0]:''}" placeholder="широта" onchange="setCity(this)"></td><td><input type="number" step="0.001" value="${q?q[1]:''}" placeholder="довгота" onchange="setCity(this)"></td><td>${st}</td><td>${o?`<button class="btn ib2" title="Скинути" onclick='resetCity(${JSON.stringify(c).replace(/'/g,"&#39;")})'>↺</button>`:''}</td></tr>`}).join('');
- return`<div class="card" style="grid-column:1/-1"><h2>Міста на карті</h2><p class="mu">Місто береться з назви аркуша, наприклад «5 ДПРП (с-ще. Квасилів)». Для нового міста вкажіть координати (у Google Maps: права кнопка на місці → скопіювати координати); до того воно розміщується умовно.</p><div class="tw"><table><tr><th>Місто</th><th>Широта</th><th>Довгота</th><th>Статус</th><th></th></tr>${rows}</table></div></div>`}
-function grpCard(){const o=groupOrder();return`<div class="card"><h2>Порядок загонів</h2><div class="tw"><table><tr><th>Загін</th><th>Підрозділів</th><th></th></tr>${o.map((g,i)=>`<tr><td>${esc(g)}</td><td>${cfg.units.filter(u=>(u.group||'Інше')==g).length}</td><td style="white-space:nowrap"><button class="btn ib2" ${i?'':'disabled'} onclick="moveGroup(${i},-1)">↑</button> <button class="btn ib2" ${i<o.length-1?'':'disabled'} onclick="moveGroup(${i},1)">↓</button></td></tr>`).join('')}</table></div><p class="mu">Підрозділи завжди йдуть за своїм загоном, а новий підрозділ стає в кінець свого загону.</p></div>`}
-function syncCard(){return`<div class="card"><h2>Синхронізація налаштувань</h2><p class="mu">Підрозділи, загони, міста, вкладки й макети зберігаються в браузері та миттєво оновлюються в усіх відкритих вкладках. Щоб перенести їх на інший пристрій, скористайтеся файлом.</p><label class="ck"><input type="checkbox" id="ecu"> разом з користувачами (містить хеші паролів — не публікуйте файл)</label><div class="tools" style="margin-top:8px"><button class="btn" onclick="expCfg()">⇩ Експорт налаштувань</button><label class="btn">⇧ Імпорт<input type="file" accept=".json" hidden onchange="impCfg(this.files[0])"></label></div></div>`}
-function expCfg(){const o={v:1,cfg,lay};if($('#ecu')?.checked)o.users=users;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o,null,1)],{type:'application/json'}));a.download='pc-inventory-settings.json';a.click()}
-function impCfg(f){if(!f)return;f.text().then(t=>{const j=JSON.parse(t);if(j.cfg){cfg={...DEF,...j.cfg};if(!cfg.cid)cfg.cid=DEF.cid;normUnits()}if(j.lay&&j.lay.tabs){lay=j.lay;sl()}if(Array.isArray(j.users)&&j.users.length){users=j.users;saveU();me=users.find(x=>x.u==me.u)||users[0]}applyPerms();refresh()}).catch(()=>alert('Некоректний файл налаштувань'))}
-addEventListener('storage',e=>{if(!me||!e.key||!e.key.startsWith('pcinv.'))return;
- if(e.key=='pcinv.cfg'){const n=ld('cfg',null);if(n){const u0=JSON.stringify(cfg.units);cfg={...DEF,...n};if(!cfg.cid)cfg.cid=DEF.cid;if(JSON.stringify(cfg.units)!==u0)refresh()}}
- if(e.key=='pcinv.ov')ov=ld('ov',ov);if(e.key=='pcinv.lay'){const l=ld('lay',null);if(l&&l.tabs)lay=l}
- if(e.key=='pcinv.users'){users=ld('users',users);me=users.find(x=>x.u==me.u)||me}
- applyPerms();render()});
-/* ---- hero: показники + 3D-сцена ---- */
-const cityOf=u=>{u=col(u);if(u=='ГУ'||/^(АР|ЧЗ)/.test(u))return'Рівне';const m=u.match(/\((?:смт\.?|с-ще\.?|м\.?|с\.?)\s*([^)]+)\)/i);return m?m[1].trim():'Рівне'};
-const shortU=u=>col(u).replace(/\s*\(.*\)/,''),unitCode=u=>{const m=shortU(u).match(/\d+/);return m?m[0]:shortU(u).slice(0,3)},CH='<svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
-function ddown(id,ico,lab,items,search){return`<div class="dd" data-dd="${id}"><button class="pill" type="button">${ico}<span>${esc(lab)}</span>${CH}</button><div class="ddm">${search?'<input class="ddq" placeholder="Пошук…" oninput="ddf(this)">':''}${items}</div></div>`}
-function ddf(el){const q=el.value.trim().toLowerCase(),m=el.closest('.ddm');m.querySelectorAll('button').forEach(b=>{b.style.display=!q||b.textContent.toLowerCase().includes(q)?'':'none'});m.querySelectorAll('.dgh').forEach(h=>h.style.display=q?'none':'')}
-function heroData(L0,fl){if(H('agent')&&HS.m=='cov')HS.m='lin';const M=MET[HS.m],rk=unitRank();if(HS.g&&!groupOrder().includes(HS.g))HS.g='';
-const L=HS.g?L0.filter(r=>r.group==HS.g):L0,by={},cr={};
-unitList().filter(u=>!HS.g||(u.group||'Інше')==HS.g).forEach(u=>{const c=cityOf(u.name);by[c]=by[c]||[];cr[c]=Math.min(cr[c]??9999,rk[col(u.name)]??9999)});
-L.forEach(r=>{const c=cityOf(r.unit);if(!by[c]){by[c]=[];cr[c]=rk[r.unit]??9999}by[c].push(r)});if(HS.c&&!by[HS.c])HS.c='';
-const cities=Object.keys(by).sort((a,b)=>cr[a]-cr[b]||a.localeCompare(b,'uk')),scope=HS.c?by[HS.c]:L,V=l=>M.val(stat(l),l,fl),pcs={},
+let HS={m:'cov',c:''};
+const cityOf=u=>{if(u=='ГУ'||/^(АР|ЧЗ)/.test(u))return'Рівне';const m=u.match(/\((?:смт\.?|с-ще\.?|м\.?|с\.?)\s*([^)]+)\)/i),c=m&&m[1].trim();return CITY[c]?c:'Рівне'};
+const shortU=u=>col(u).replace(/\s*\(.*\)/,''),CH='<svg class="ch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+function heroData(L,fl){if(H('agent')&&HS.m=='cov')HS.m='lin';const M=MET[HS.m],by={};
+L.forEach(r=>{const c=cityOf(r.unit);(by[c]=by[c]||[]).push(r)});if(HS.c&&!by[HS.c])HS.c='';
+const cities=Object.keys(by).sort((a,b)=>by[b].length-by[a].length),scope=HS.c?by[HS.c]:L,V=l=>M.val(stat(l),l,fl),pcs={},
 tip=r=>[H('person')?'':(r.person||r.pos),H('model')?'':r.model].filter(Boolean).join(' · ').slice(0,60)||'ПК';
 cities.forEach(c=>pcs[c]=by[c].map(r=>({bad:!!M.bad(r,fl),tip:tip(r)})));
-return{M,by,cities,scope,V,L0,L,fl,pcs,pins:cities.map(c=>{const q=cityCoord(c)||fallbackPos(c);return{name:c,lat:q[0],lon:q[1],label:by[c].length?V(by[c])+M.f:'—'}})}}
-function heroHTML(d){const{M,by,cities,scope,V,L0,L,fl}=d,s=stat(scope),val=V(scope),diff=val-V(L0),um={},rk=unitRank();
+return{M,by,cities,scope,V,L,fl,pcs,pins:cities.map(c=>({name:c,lat:CITY[c][0],lon:CITY[c][1],label:V(by[c])+M.f}))}}
+function heroHTML(d){const{M,by,cities,scope,V,L,fl}=d,s=stat(scope),val=V(scope),diff=val-V(L),um={};
 scope.forEach(r=>(um[r.unit]=um[r.unit]||[]).push(r));
-const us=Object.keys(um).sort((a,b)=>(rk[a]??9999)-(rk[b]??9999)),items=(!HS.c&&!HS.g)?groupOrder().map(g=>({l:g,r:scope.filter(r=>r.group==g)})).filter(x=>x.r.length):us.map(u=>({l:shortU(u),r:um[u]})),
-it14=items.slice(0,14),vals=it14.map(x=>V(x.r)),mx=Math.max(1,...vals),wi=vals.length?vals.indexOf(M.worst=='min'?Math.min(...vals):Math.max(...vals)):-1,
-bu=us.map(u=>um[u].filter(r=>M.bad(r,fl)).length),k=bu.filter(x=>x>0).length,top=items.slice(0,7),tm=Math.max(1,...top.map(x=>x.r.length)),
+const us=Object.keys(um).sort((a,b)=>um[b].length-um[a].length),vals=us.slice(0,14).map(u=>V(um[u])),mx=Math.max(1,...vals),
+wi=vals.length?vals.indexOf(M.worst=='min'?Math.min(...vals):Math.max(...vals)):-1,bu=us.map(u=>um[u].filter(r=>M.bad(r,fl)).length),
+k=bu.filter(x=>x>0).length,top=us.slice(0,7),tm=Math.max(1,...top.map(u=>um[u].length)),
 hi=bu.length?us[bu.indexOf(Math.max(...bu))]:'',lo=bu.length?us[bu.indexOf(Math.min(...bu))]:'',avg=bu.length?(bu.reduce((a,b)=>a+b,0)/bu.length).toFixed(1):0,
-gcnt={};L0.forEach(r=>gcnt[r.group]=(gcnt[r.group]||0)+1),
-mi=Object.entries(MET).filter(([q])=>!(q=='cov'&&H('agent'))).map(([q,m])=>`<button type="button" class="${q==HS.m?'on':''}" data-m="${q}"><span class="cd">${m.code}</span><span class="t">${m.n}</span></button>`).join(''),
-gi=`<button type="button" class="${HS.g?'':'on'}" data-g=""><span class="cd">ALL</span><span class="t">Усі загони</span><span class="n">${L0.length}</span></button>`+groupOrder().filter(g=>gcnt[g]||cfg.units.some(u=>(u.group||'Інше')==g)).map(g=>`<button type="button" class="${g==HS.g?'on':''}" data-g="${esc(g)}"><span class="cd">${esc(g.split(' ')[0].slice(0,3))}</span><span class="t">${esc(g)}</span><span class="n">${gcnt[g]||0}</span></button>`).join(''),
-ci=`<button type="button" class="${HS.c?'':'on'}" data-c=""><span class="cd">ALL</span><span class="t">Усі міста</span><span class="n">${L.length}</span></button>`+cities.map(c=>`<button type="button" class="${c==HS.c?'on':''}" data-c="${esc(c)}"><span class="cd">${esc(c.slice(0,2).toUpperCase())}</span><span class="t">${esc(c)}</span><span class="n">${by[c].length}</span></button>`).join('');
-const c1=`<div class="hc"><div class="hh"><span>${M.n}</span><span class="bd">${M.f&&(HS.c||HS.g)?(diff>0?'+':'')+diff+' pts':scope.length+' ПК'}</span></div><div class="hv">${val}${M.f}</div><div class="hs">${HS.c||HS.g?(M.f?'відносно всієї області':'у вибраній вибірці'):'по всіх підрозділах'}</div>
-<div class="bars">${vals.map((v,i)=>`<i class="${i==wi?'c':''}" style="--h:${M.f?Math.max(12,v):Math.max(12,v/mx*100)}%;--i:${i}" title="${esc(it14[i].l)}: ${v}${M.f}"></i>`).join('')}</div>
+dd=(id,ico,lab,items)=>`<div class="dd" data-dd="${id}"><button class="pill" type="button">${ico}<span>${esc(lab)}</span>${CH}</button><div class="ddm">${items}</div></div>`,
+mi=Object.entries(MET).filter(([q])=>!(q=='cov'&&H('agent'))).map(([q,m])=>`<button type="button" class="${q==HS.m?'on':''}" data-m="${q}"><span class="cd">${m.code}</span>${m.n}</button>`).join(''),
+ci=`<button type="button" class="${HS.c?'':'on'}" data-c=""><span class="cd">ALL</span>Усі міста<span class="n">${L.length}</span></button>`+cities.map(c=>`<button type="button" class="${c==HS.c?'on':''}" data-c="${esc(c)}"><span class="cd">${esc(c.slice(0,2).toUpperCase())}</span>${esc(c)}<span class="n">${by[c].length}</span></button>`).join('');
+const c1=`<div class="hc"><div class="hh"><span>${M.n}</span><span class="bd">${M.f&&HS.c?(diff>0?'+':'')+diff+' pts':scope.length+' ПК'}</span></div><div class="hv">${val}${M.f}</div><div class="hs">${HS.c?(M.f?'відносно середнього по області':'у вибраному місті'):'по всіх підрозділах'}</div>
+<div class="bars">${vals.map((v,i)=>`<i class="${i==wi?'c':''}" style="--h:${M.f?Math.max(12,v):Math.max(12,v/mx*100)}%;--i:${i}" title="${esc(shortU(us[i]))}: ${v}${M.f}"></i>`).join('')}</div>
 <div class="s3"><div><span>ПК</span><b>${s.t}</b></div><div><span>Linux</span><b>${s.l}</b></div><div><span>Windows</span><b>${s.w}</b></div></div></div>`,
 c2=`<div class="hc"><div class="hh"><span>Потребують уваги</span><span class="bd">${us.length} підрозділів</span></div><div class="hv">${k} із ${us.length}</div><div class="hs">підрозділів мають проблемні ПК</div>
-<div class="pbs">${top.map((x,i)=>`<div><i class="${x.r.some(r=>M.bad(r,fl))?'c':''}" style="--h:${Math.max(22,x.r.length/tm*100)}%;--i:${i}"></i><em>${esc(x.l.slice(0,8))}</em></div>`).join('')}</div>
+<div class="pbs">${top.map((u,i)=>`<div><i class="${bu[i]>0?'c':''}" style="--h:${Math.max(22,um[u].length/tm*100)}%;--i:${i}"></i><em>${esc(shortU(u).slice(0,8))}</em></div>`).join('')}</div>
 <div class="s3"><div><span>Найбільше</span><b>${esc(hi?shortU(hi).slice(0,10)+' '+Math.max(...bu):'—')}</b></div><div><span>Найменше</span><b>${esc(lo?shortU(lo).slice(0,10)+' '+Math.min(...bu):'—')}</b></div><div><span>Середнє</span><b>${avg}</b></div></div></div>`,
 c3=`<div class="hc"><div class="hh"><span>Операційні системи</span><span class="bd">${s.t} ПК</span></div><div class="hv">${pc(s.l,s.t)}%</div><div class="hs">працюють під Linux</div>
 <div class="seg"><i style="width:${pc(s.l,s.t)}%;background:#2a2a30"></i><i style="width:${pc(s.w,s.t)}%;background:#c3c3cb"></i><i style="width:${Math.max(0,100-pc(s.l,s.t)-pc(s.w,s.t))}%;background:var(--ac)"></i></div>
 <div class="s3"><div><span>Linux</span><b>${s.l}</b></div><div><span>Windows</span><b>${s.w}</b></div><div><span>Невідомо</span><b>${s.u}</b></div></div></div>`;
-return`<section class="hero"><div class="hl"><div class="pills">${ddown('m',ic('ov'),M.n,mi)}${ddown('g',ic('lay'),HS.g||'Усі загони',gi)}${ddown('c',ic('un'),HS.c||'Усі міста',ci,cities.length>8)}</div><div class="big" id="bigv" data-v="${val}" data-f="${M.f}">${val}${M.f}</div><div class="cap">${M.cap} · ${scope.length} ПК${HS.g?' · '+esc(HS.g):''}${HS.c?' · '+esc(HS.c):''}</div></div><div class="hcards">${c1}${c2}${c3}</div></section>`}
-document.addEventListener('click',e=>{const p=e.target.closest?.('.pill'),m=e.target.closest?.('.ddm');
-document.querySelectorAll('.dd.open').forEach(x=>{if(!(p&&x===p.parentElement)&&!(m&&x===m.parentElement))x.classList.remove('open')});
-if(p){p.parentElement.classList.toggle('open');return}const it=e.target.closest?.('.ddm button');if(!it)return;
-if(it.dataset.m)HS.m=it.dataset.m;if('g' in it.dataset){HS.g=it.dataset.g;HS.c=''}if('c' in it.dataset)HS.c=it.dataset.c;if('u' in it.dataset){F.u=it.dataset.u;F.pg=0}render()});
+return`<section class="hero"><div class="hl"><div class="pills">${dd('m',ic('ov'),M.n,mi)}${dd('c',ic('un'),HS.c||'Усі міста',ci)}</div><div class="big" id="bigv" data-v="${val}" data-f="${M.f}">${val}${M.f}</div><div class="cap">${M.cap} · ${scope.length} ПК${HS.c?' · '+esc(HS.c):''}</div></div><div class="hcards">${c1}${c2}${c3}</div></section>`}
+document.addEventListener('click',e=>{const p=e.target.closest?.('.pill');document.querySelectorAll('.dd.open').forEach(x=>{if(!p||x!==p.parentElement)x.classList.remove('open')});
+if(p){p.parentElement.classList.toggle('open');return}const it=e.target.closest?.('.ddm button');if(it){if(it.dataset.m)HS.m=it.dataset.m;if('c' in it.dataset)HS.c=it.dataset.c;render()}});
 function reveal(){window._seen=window._seen||new Set();const io='IntersectionObserver'in window?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');window._seen.add(en.target.dataset.id);io.unobserve(en.target)}}),{threshold:.06}):null;
 document.querySelectorAll('.modsec .mod').forEach((e,i)=>{e.classList.add('rv');if(!io||window._seen.has(e.dataset.id)){e.classList.add('in');return}e.style.transitionDelay=Math.min(i,8)*45+'ms';io.observe(e)})}
 function animBig(){const e=document.getElementById('bigv');if(!e)return;const to=+e.dataset.v,f=e.dataset.f,from=window._bv??0;window._bv=to;if(from===to)return;const t0=performance.now();
@@ -395,5 +354,5 @@ function animBig(){const e=document.getElementById('bigv');if(!e)return;const to
 function afterRender(){document.body.classList.toggle('ov',tab=='ov');const st=window.Stage;
 if(st&&document.body.classList.contains('has3d')){if(tab=='ov'&&window._hd){st.setData({pins:_hd.pins,pcs:_hd.pcs});st.focus(HS.c||null);st.show(true)}else st.show(false)}
 if(tab=='ov'){reveal();animBig()}}
-function start(){normUnits();applyPerms();if(window.Stage&&Stage.init(document.getElementById('stage'))){document.body.classList.add('has3d');Stage.onPick=n=>{HS.c=n;render()}}const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋';lb.title='Вийти ('+me.u+')';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();}
+function start(){applyPerms();if(window.Stage&&Stage.init(document.getElementById('stage'))){document.body.classList.add('has3d');Stage.onPick=n=>{HS.c=n;render()}}const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋';lb.title='Вийти ('+me.u+')';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();}
 if(authed()){document.body.classList.remove('lock');start()}else login(start);
