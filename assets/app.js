@@ -15,28 +15,77 @@ function csv(t){const r=[];let row=[],c='',q=false;for(let i=0;i<t.length;i++){c
 function hmap(h){const m={};h.forEach((x,i)=>{x=col(x).toLowerCase();let k=null;
 if(x.includes('модель пк'))k='model';else if(x.includes('тип пк'))k='type';else if(x.includes('посада'))k='pos';else if(x.includes('закріплена'))k='person';else if(x.includes('інвентар'))k='inv';else if(x.includes('матеріальна'))k='mol';else if(x.includes('отримано'))k='recv';else if(x.includes('примітки'))k='note';else if(x.includes('модель процесора'))k='cpu';else if(x.includes('дата випуску'))k='rel';else if(x.includes('назва пк'))k='name';else if(x.includes('адреса')&&(x.includes('ір')||x.includes('ip')))k='ip';else if(x.includes('адреса')&&x.includes('мас'))k='mac';else if(x.includes('windw')||x.includes('windows'))k='win';else if(x.includes('ubuntu'))k='ubu';else if(x.includes('наявність'))k='agent';else if(x.includes('версія аг'))k='ver';
 if(k&&!(k in m))m[k]=i});return m}
+const META={};
 function parse(rows,u){const label=col(u.name),hi=rows.findIndex(r=>r.some(c=>col(c).toLowerCase().includes('модель пк')));if(hi<0)return[];
-const m=hmap(rows[hi]),out=[];let dept='';
+const m=hmap(rows[hi]),out=[];META[label]={m};let dept='';
 for(let i=hi+1;i<rows.length;i++){const r=rows[i].map(col),ne=r.filter(Boolean);if(!ne.length)continue;
 if(ne.length==1&&!/^\d+$/.test(ne[0])){dept=ne[0];continue}
 if(!/^\d+$/.test(r[0]))continue;
-const o={id:label+'#'+i,unit:label,group:u.group||'Інше',dept};for(const k in m)o[k]=(r[m[k]]||'').replace(/^-$/,'');
+const o={id:label+'#'+i,unit:label,group:u.group||'Інше',dept,no:r[0]};for(const k in m)o[k]=(r[m[k]]||'').replace(/^-$/,'');
 if(!(o.model||o.person||o.pos||o.inv))continue;
 FIELDS.forEach(([k])=>{if(!(k in o))o[k]=''});out.push(o)}return out}
 async function getSheet(n){const b=`https://docs.google.com/spreadsheets/d/${cfg.id}/gviz/tq?tqx=out:csv&sheet=`;
 let r=await fetch(b+encodeURIComponent(n));if(!r.ok&&col(n)!==n)r=await fetch(b+encodeURIComponent(col(n)));if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
-async function refresh(){if(src=='file'){src='sheet'}dot('ld','Завантаження…');
+async function refresh(){if(tok&&!tokOk())tok=null;if(src=='file'){src='sheet'}dot('ld','Завантаження…');
 let res;
 if(tok||cfg.api){try{const j=tok?await viaOAuth():await(await fetch(cfg.api)).json();res=Object.keys(j).map(n=>{let u=cfg.units.find(x=>col(x.name)==col(n))||{name:n,group:'Інше'};const recs=parse(j[n],u);if(recs.length&&!cfg.units.includes(u)){cfg.units.push(u);sv('cfg',cfg)}return{u,recs}}).filter(x=>x.recs.length||cfg.units.includes(x.u))}catch(e){res=[{u:{name:'Apps Script'},err:e.message}]}}
 else res=await Promise.all(cfg.units.map(async u=>{try{return{u,recs:parse(csv(await getSheet(u.name)),u)}}catch(e){return{u,err:e.message}}}));
 const ok=res.filter(x=>!x.err);status={};res.forEach(x=>status[col(x.u.name)]=x.err||x.recs.length);
 if(!ok.length){dot('er','Немає доступу до таблиці');render();return}
 base=ok.flatMap(x=>x.recs);last=new Date();dot('ok','Оновлено '+last.toLocaleTimeString('uk'));render()}
-let tok=null,tc=null;
-function signIn(){if(!cfg.cid){alert('Вкажіть OAuth Client ID');return}if(!window.google){alert('Бібліотеку Google не завантажено (немає інтернету?)');return}
-tc=google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:'https://www.googleapis.com/auth/spreadsheets.readonly',callback:r=>{if(r.access_token){tok=r.access_token;refresh()}else dot('er','Вхід не вдався: '+(r.error||''))}});tc.requestAccessToken()}
+let tok=null,tc=null,tokExp=0,tkP=null;
+const tokOk=()=>tok&&Date.now()<tokExp;
+function setTok(r){tok=r.access_token;tokExp=Date.now()+((+r.expires_in||3600)-90)*1000;sv('signed',1)}
+const SC='https://www.googleapis.com/auth/spreadsheets';
+function mkTc(cb){if(!cfg.cid){alert('Вкажіть OAuth Client ID');return null}if(!window.google){alert('Бібліотеку Google не завантажено (немає інтернету?)');return null}
+return google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:SC,callback:cb,error_callback:e=>cb({error:(e&&e.type)||'popup'})})}
+function signIn(){tc=mkTc(r=>{if(r.access_token){setTok(r);refresh()}else dot('er','Вхід не вдався: '+(r.error||''))});if(tc)tc.requestAccessToken()}
+function needTok(){if(tokOk())return Promise.resolve(true);if(tkP)return tkP;
+tkP=new Promise(res=>{const t=mkTc(r=>{tkP=null;if(r.access_token){setTok(r);res(true)}else res(false)});if(!t){tkP=null;return res(false)}t.requestAccessToken(ld('signed',0)?{prompt:''}:{})});return tkP}
+/* після першого входу токен поновлюється тихо при першому кліку, коли минув його термін (~1 год) */
+document.addEventListener('pointerdown',()=>{if(ld('signed',0)&&!tokOk()&&!tkP&&window.google&&cfg.cid)needTok().then(ok=>{if(ok)refresh()})},true);
+/* ---------- запис у Google-таблицю ---------- */
+const colL=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+const qt=t=>"'"+t.replace(/'/g,"''")+"'";
+async function gapi(path,opt){const r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id+path,{...opt,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'}});
+if(r.status==401){tok=null;tokExp=0;throw new Error('Сесія Google закінчилась — повторіть дію й увійдіть знову')}
+if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw new Error('Sheets API '+r.status+(m?': '+m:'')+(r.status==403?' (немає права редагувати таблицю або не ввімкнено Google Sheets API)':''))}return r.json()}
+/* знаходить аркуш і (якщо є orig) рядок запису за вмістом — стійко до вставок/видалень рядків у таблиці */
+async function locate(unit,orig){
+const names=(await gapi('?fields=sheets.properties.title')).sheets.map(x=>x.properties.title),title=names.find(n=>col(n)==col(unit));
+if(!title)throw new Error('Аркуш «'+unit+'» не знайдено в таблиці');
+const rows=(await gapi('/values/'+encodeURIComponent(qt(title)))).values||[],u=cfg.units.find(x=>col(x.name)==col(unit))||{name:unit,group:'Інше'},recs=parse(rows,u),m=(META[col(unit)]||{}).m;
+if(!m)throw new Error('На аркуші «'+unit+'» не знайдено рядок заголовків (колонка «Модель ПК»)');
+const L={title,m,recs};if(!orig)return L;
+const keys=Object.keys(m).filter(k=>k in orig),same=r=>keys.every(k=>(r[k]||'')===(orig[k]||'')),c=recs.filter(same),hit=c.find(r=>r.id==orig.id)||c[0];
+if(!hit)throw new Error('stale');
+L.row=+hit.id.slice(hit.id.lastIndexOf('#')+1)+1;return L}
+async function sheetEdit(id,o){const orig=base.find(x=>x.id==id);if(!orig)throw new Error('stale');const L=await locate(orig.unit,orig),data=[],miss=[];
+FIELDS.forEach(([k,n])=>{if(k=='unit'||!(k in o)||(o[k]||'')===(orig[k]||''))return;if(k in L.m)data.push({range:qt(L.title)+'!'+colL(L.m[k])+L.row,values:[[o[k]||'']]});else miss.push(n)});
+if(data.length)await gapi('/values:batchUpdate',{method:'POST',body:JSON.stringify({valueInputOption:'RAW',data})});
+return miss}
+async function sheetDel(id){const orig=base.find(x=>x.id==id);if(!orig)throw new Error('stale');const L=await locate(orig.unit,orig),cs=[...new Set([0,...Object.values(L.m)])];
+await gapi('/values:batchClear',{method:'POST',body:JSON.stringify({ranges:cs.map(c=>qt(L.title)+'!'+colL(c)+L.row)})})}
+async function sheetAdd(o){const L=await locate(o.unit),w=Math.max(0,...Object.values(L.m))+1,arr=Array(w).fill(''),miss=[];
+arr[0]=Math.max(0,...L.recs.map(r=>+r.no||0))+1;
+FIELDS.forEach(([k,n])=>{if(k=='unit'||!o[k])return;if(k in L.m&&L.m[k]>0)arr[L.m[k]]=o[k];else miss.push(n)});
+await gapi('/values/'+encodeURIComponent(qt(L.title)+'!A:A')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{method:'POST',body:JSON.stringify({values:[arr]})});return miss}
+/* переносить у таблицю правки/додавання, зроблені раніше лише в браузері */
+async function pushLocal(){const ks=Object.keys(ov.edit),na=ov.add.length,nd=ov.del.length;if(!ks.length&&!na&&!nd){alert('Локальних змін немає');return}
+if(!await needTok()){alert('Для запису в таблицю потрібен вхід через Google.');return}
+if(!confirm(`Записати в таблицю: правок ${ks.length}, нових ПК ${na}?`+(nd?`\nЛокальні видалення (${nd}) не переносяться — їх зіставити з рядками неможливо, їх буде скинуто.`:'')))return;
+dot('ld','Запис локальних змін…');let ok=0,skip=0,err='';
+const id4=['inv','mac','ip','name','model','person','pos'];
+for(const id of ks){const o=ov.edit[id],b=base.find(x=>x.id==id);
+ const okm=b&&col(o.unit||b.unit)==col(b.unit)&&id4.filter(k=>o[k]&&b[k]&&o[k]===b[k]).length>=Math.min(2,id4.filter(k=>b[k]).length);
+ if(!okm){skip++;delete ov.edit[id];continue}
+ try{await sheetEdit(id,o);delete ov.edit[id];ok++}catch(e){if(e.message=='stale'){skip++;delete ov.edit[id]}else{err=e.message;break}}}
+if(!err)for(const o of ov.add.slice()){try{await sheetAdd(o);ov.add.splice(ov.add.indexOf(o),1);ok++}catch(e){err=e.message;break}}
+if(!err)ov.del=[];sv('ov',ov);await refresh();
+alert(`Записано: ${ok}`+(skip?`, пропущено (не вдалося зіставити з рядком): ${skip}`:'')+(err?`\nПомилка: ${err}`:''))}
+function wfail(e){if(e.message=='stale'){dot('er','Рядок у таблиці змінився');alert('Цей запис у таблиці змінився або зник. Дані оновлено — відкрийте запис і повторіть.');refresh()}else{dot('er','Не збережено');alert('Не вдалося записати в таблицю: '+e.message)}}
 async function viaOAuth(){const h={Authorization:'Bearer '+tok},B='https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id;
-const chk=async r=>{if(r.status==401){tok=null;throw new Error('Сесія Google закінчилась — увійдіть знову')}if(!r.ok)throw new Error('Sheets API '+r.status+(r.status==403?' (немає доступу до таблиці або не ввімкнено Google Sheets API)':''));return r.json()};
+const chk=async r=>{if(r.status==401){tok=null;tokExp=0;throw new Error('Сесія Google закінчилась — увійдіть знову')}if(!r.ok)throw new Error('Sheets API '+r.status+(r.status==403?' (немає доступу до таблиці або не ввімкнено Google Sheets API)':''));return r.json()};
 const names=(await chk(await fetch(B+'?fields=sheets.properties.title',{headers:h}))).sheets.map(x=>x.properties.title),o={};
 for(let i=0;i<names.length;i+=8){const ch=names.slice(i,i+8),q=ch.map(n=>'ranges='+encodeURIComponent("'"+n.replace(/'/g,"''")+"'")).join('&');
 const j=await chk(await fetch(B+'/values:batchGet?'+q,{headers:h}));j.valueRanges.forEach((v,k)=>o[ch[k]]=v.values||[])}return o}
@@ -207,10 +256,10 @@ return`<div class="grid two"><div class="card"><h2>Джерело даних</h2
 <label>Кількість стрілок: <b id="vct">${cfg.introCount||6}</b><input type="range" min="1" max="12" step="1" value="${cfg.introCount||6}" oninput="introSet('introCount',+this.value)"></label>
 <label>Колір стрілок<input type="color" value="${cfg.introColor||'#e8552d'}" oninput="introSet('introColor',this.value)"></label>
 <div style="align-self:end"><button type="button" class="btn" onclick="swarm()">▶ Показати</button></div></div></div><button class="btn pr" onclick="saveSrc()">Зберегти й оновити</button>
-<p class="mu">Таблиця має бути відкрита «усім, хто має посилання → Читач». Дані читаються наживо, а ваші правки/додавання/видалення тут зберігаються в браузері поверх таблиці.</p>
+<p class="mu">Без входу сайт лише читає таблицю (вона має бути відкрита «усім, хто має посилання → Читач»). Щоб правки, додавання й видалення <b>записувалися в таблицю</b>, натисніть «Увійти через Google» акаунтом із правом редагування. Тоді зміни видно всім і на всіх пристроях.</p>
 ${s.length?`<div class="warn">Не вдалося прочитати ${s.length} аркуш(ів): ${s.map(x=>esc(x[0])).join('; ')}</div>`:''}</div>
 <div class="card"><h2>Резерв і імпорт</h2><p class="mu">Імпорт .xlsx (завантажений із Google Sheets: Файл → Завантажити) — запасний варіант без онлайн-доступу.</p><input type="file" accept=".xlsx,.xls" onchange="importFile(this.files[0])"><br><br>
-<button class="btn" onclick="exp()">⇩ Експорт CSV</button> <button class="btn dg" onclick="if(confirm('Скасувати всі локальні зміни?')){ov={edit:{},del:[],add:[]};sv('ov',ov);render()}">Скинути локальні зміни</button>
+<button class="btn" onclick="exp()">⇩ Експорт CSV</button> <button class="btn pr" onclick="pushLocal()">⇧ Записати локальні зміни в таблицю</button> <button class="btn dg" onclick="if(confirm('Скасувати всі локальні зміни?')){ov={edit:{},del:[],add:[]};sv('ov',ov);render()}">Скинути локальні зміни</button>
 <p class="mu">Локальних змін: правок ${Object.keys(ov.edit).length}, видалень ${ov.del.length}, додано ${ov.add.length}.</p></div>
 <div class="card" style="grid-column:1/-1"><h2>Підрозділи (аркуші)</h2><div class="tw"><table><tr><th>Назва аркуша</th><th>Загін</th><th></th></tr>${cfg.units.map((u,i)=>`<tr><td>${esc(col(u.name))}</td><td><input value="${esc(u.group)}" onchange="cfg.units[${i}].group=this.value;sv('cfg',cfg)"></td><td><button class="btn dg" onclick="cfg.units.splice(${i},1);sv('cfg',cfg);refresh()">✕</button></td></tr>`).join('')}</table></div>
 <div class="tools" style="margin-top:10px"><input id="nun" placeholder="Точна назва нового аркуша"><input id="ngr" placeholder="Загін"><button class="btn pr" onclick="addUnit()">＋ Додати підрозділ</button></div></div></div>`}
@@ -221,11 +270,24 @@ function addUnit(){const n=$('#nun').value.trim();if(!n)return;cfg.units.push({n
 function edit(id){if(!canEdit())return;const r=id?data().find(x=>x.id==id):{unit:F.u};const d=$('#dlg');
 d.innerHTML=`<h2>${id?'Редагування':'Новий ПК'}</h2><datalist id="ul">${cfg.units.map(u=>`<option value="${esc(col(u.name))}">`).join('')}</datalist><div class="fm">${FIELDS.filter(([k])=>!hk().has(k)).map(([k,n])=>`<label class="${k=='note'||k=='model'?'w':''}">${n}<input name="${k}" ${k=='unit'?'list="ul"':''} value="${esc(r[k])}"></label>`).join('')}</div>
 <div class="tools" style="margin-top:16px;justify-content:flex-end"><button class="btn" onclick="$('#dlg').close()">Скасувати</button><button class="btn pr" onclick="save('${id||''}')">Зберегти</button></div>`;d.showModal()}
-function save(id){const o={};document.querySelectorAll('#dlg input[name]').forEach(i=>o[i.name]=i.value.trim());
-const u=cfg.units.find(x=>col(x.name)==o.unit);o.group=u?u.group:'Інше';
-if(!id){o.id='n'+Date.now();ov.add.push(o)}else{const i=ov.add.findIndex(x=>x.id==id);if(i>=0)ov.add[i]={...ov.add[i],...o};else ov.edit[id]=o}
-sv('ov',ov);$('#dlg').close();render()}
-function del(id){if(!canEdit()||!confirm('Видалити запис?'))return;const i=ov.add.findIndex(x=>x.id==id);if(i>=0)ov.add.splice(i,1);else ov.del.push(id);sv('ov',ov);render()}
+async function save(id){const o={};document.querySelectorAll('#dlg input[name]').forEach(i=>o[i.name]=i.value.trim());
+const u=cfg.units.find(x=>col(x.name)==col(o.unit));o.group=u?u.group:'Інше';
+if(id&&ov.add.some(x=>x.id==id)){const i=ov.add.findIndex(x=>x.id==id);ov.add[i]={...ov.add[i],...o};sv('ov',ov);$('#dlg').close();render();return}
+if(!o.unit){alert('Вкажіть підрозділ (назву аркуша)');return}
+const orig=id&&base.find(x=>x.id==id);
+if(orig&&col(o.unit)!=col(orig.unit)){alert('Перенесення ПК на інший аркуш не підтримується. Змініть підрозділ прямо в таблиці.');return}
+if(!await needTok()){alert('Щоб зберегти в таблицю, потрібен вхід через Google (з правом редагування).');return}
+dot('ld','Збереження в таблицю…');let miss=[];
+try{miss=id?await sheetEdit(id,o):await sheetAdd(o)}catch(e){return wfail(e)}
+if(id){delete ov.edit[id];sv('ov',ov)}
+$('#dlg').close();await refresh();if(miss.length)alert('Збережено, але в таблиці немає колонок для: '+miss.join(', '))}
+async function del(id){if(!canEdit())return;
+const i=ov.add.findIndex(x=>x.id==id);if(i>=0){if(!confirm('Видалити запис?'))return;ov.add.splice(i,1);sv('ov',ov);render();return}
+if(!await needTok()){alert('Щоб видалити з таблиці, потрібен вхід через Google (з правом редагування).');return}
+if(!confirm('Видалити запис із таблиці? Рядок буде очищено.'))return;
+dot('ld','Видалення з таблиці…');
+try{await sheetDel(id)}catch(e){return wfail(e)}
+ov.del=ov.del.filter(x=>x!=id);delete ov.edit[id];sv('ov',ov);await refresh()}
 function exp(){const FF=FIELDS.filter(([k])=>!hk().has(k)),L=data(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',hd=[...FF.map(f=>f[1]),'ОС'];
 const t='\ufeff'+[hd.map(q).join(','),...L.map(r=>[...FF.map(([k])=>q(r[k])),q(osOf(r))].join(','))].join('\n');
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='pc-inventory.csv';a.click()}
