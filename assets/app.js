@@ -44,8 +44,6 @@ return google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:SC,callba
 function signIn(){tc=mkTc(r=>{if(r.access_token){setTok(r);refresh()}else dot('er','Вхід не вдався: '+(r.error||''))});if(tc)tc.requestAccessToken()}
 function needTok(){if(tokOk())return Promise.resolve(true);if(tkP)return tkP;
 tkP=new Promise(res=>{const t=mkTc(r=>{tkP=null;if(r.access_token){setTok(r);res(true)}else res(false)});if(!t){tkP=null;return res(false)}t.requestAccessToken(ld('signed',0)?{prompt:''}:{})});return tkP}
-/* після першого входу токен поновлюється тихо при першому кліку, коли минув його термін (~1 год) */
-document.addEventListener('pointerdown',()=>{if(ld('signed',0)&&!tokOk()&&!tkP&&window.google&&cfg.cid)needTok().then(ok=>{if(ok)refresh()})},true);
 /* ---------- запис у Google-таблицю ---------- */
 const colL=n=>{let s='';n++;while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
 const qt=t=>"'"+t.replace(/'/g,"''")+"'";
