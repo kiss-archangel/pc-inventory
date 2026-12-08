@@ -56,8 +56,8 @@ function extras(riv){
    vertexShader:'attribute float al;uniform float uT,uS;varying float v;void main(){v=pow(fract(al*3.-uT*.22),5.);gl_PointSize=(1.5+v*3.5)*uS;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:'uniform float uFade;varying float v;void main(){if(length(gl_PointCoord-.5)>.5)discard;gl_FragColor=vec4(mix(vec3(.18,.61,1.),vec3(.96,.53,.12),v),(.25+.75*v)*uFade);}'});
   scene.add(new T.Points(g,edgeM))})}
-function setRings(){rings.forEach(m=>{scene.remove(m);m.material.dispose()});rings.length=0;const g=rings.geo||(rings.geo=new T.RingGeometry(.75,1,40).rotateX(-Math.PI/2));
- S.pp.forEach((p,idx)=>{const isHQ=S.data.pins[idx]?.hq,m=new T.Mesh(g,new T.MeshBasicMaterial({color:isHQ?0x17171a:0xe8552d,transparent:true,depthWrite:false,fog:false}));m.position.set(p[0],.006,p[1]);m.userData.hq=isHQ;scene.add(m);rings.push(m)})}
+function setRings(){rings.forEach(m=>{scene.remove(m);m.material.dispose()});rings.length=0;const g=rings.geo||(rings.geo=new T.RingGeometry(.84,1,40).rotateX(-Math.PI/2));
+ S.pp.forEach((p,idx)=>{const isHQ=S.data.pins[idx]?.hq,m=new T.Mesh(g,new T.MeshBasicMaterial({color:isHQ?0x17171a:0xe8552d,transparent:true,depthWrite:false,fog:false}));m.position.set(p[0],.001,p[1]);m.userData.hq=isHQ;scene.add(m);rings.push(m)})}
 function resize(){W=Math.max(1,host.clientWidth||innerWidth);H=Math.max(1,host.clientHeight||innerHeight);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();const s=H*dpr/(2*Math.tan(camera.fov*D2R/2));dotsM.uniforms.uScale.value=ctxM.uniforms.uScale.value=s}
 function onMove(e){S.tx=e.clientX/innerWidth*2-1;S.ty=e.clientY/innerHeight*2-1;
  if(!ready||S.u<.97||(e.target.closest&&e.target.closest('.hcards,.pills,.big,.ddm,header'))){tipEl.style.opacity=0;return}
@@ -109,14 +109,23 @@ function step(dt){if(!ready)return;
  const f=1-ss(.5,.9,u);dotsM.uniforms.uFade.value=ctxM.uniforms.uFade.value=f;lineM.opacity=.3*f;dotsM.uniforms.uT.value=S.t;edgeM.uniforms.uT.value=S.t;edgeM.uniforms.uFade.value=f;rings.fill.material.opacity=.07*f;
  S.shadow.material.opacity=f;ground.material.opacity=ss(.5,.95,u);
  const rs=eo(clamp((u-.35)/.65));if(Math.abs(rs-S.rise)>.002){place(rs);S.rise=rs}bld.visible=caps.visible=ground.visible=u>.4;
- // міста «вмикаються» по черзі
+ // міста «вмикаються» по черзі (синхронно: кільце + одна точка піна + напівпрозорість при накладанні)
  const pins=S.data.pins,pp=S.pp||[],ac=dotsM.uniforms.uC.value,cp=[];
- for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.6-i*.12)/.8));ac[i].set(pp[i][0],pp[i][1],a*(pins[i]?.hq?1.25:.85));cp[i]=a}
- rings.forEach((m,i)=>{const w=(S.t*.6+i*.17)%1,sc=m.userData.hq?(.018+w*.075):(.012+w*.055);m.scale.setScalar(sc);m.material.opacity=(1-w)*(m.userData.hq?.9:.7)*f});
- const els=pinsEl.children,sx=[];
- for(let i=0;i<els.length;i++){const b=els[i],p=pins[i];if(!p||!pp[i])continue;const v=new T.Vector3(pp[i][0],.006,pp[i][1]).project(camera),x=(v.x+1)/2*W,y=(1-v.y)/2*H,
-   al=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;b.style.transform=`translate(${x}px,${y}px) translate(-4px,-50%)`;b.style.scale=String(.7+.3*(cp[i]||0));b.style.opacity=al;b.style.pointerEvents=al>.4?'auto':'none';
-   const hid=!p.hq&&p.name!==S.focus&&sx.some(s=>Math.abs(s[0]-x)<92&&Math.abs(s[1]-y)<24);b.lastChild.style.opacity=hid?0:1;b.lastChild.style.pointerEvents=hid?'none':'';b.style.width=hid?'14px':'';if(al>.3&&(!hid||p.hq))sx.push([x,y])}
+ for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.6-i*.12)/.8));ac[i].set(pp[i][0],pp[i][1],a*(pins[i]?.hq?.45:.22));cp[i]=a}
+ const els=pinsEl.children,boxes=[];
+ for(let i=0;i<els.length;i++){const b=els[i],p=pins[i];if(!p||!pp[i])continue;
+   const v=new T.Vector3(pp[i][0],.001,pp[i][1]).project(camera),x=(v.x+1)/2*W,y=(1-v.y)/2*H;
+   const baseAl=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;
+   const lbl=b.lastChild,lw=lbl?.offsetWidth||105,lh=lbl?.offsetHeight||22;
+   const x0=x-6,y0=y-lh/2-1,x1=x+12+lw+2,y1=y+lh/2+1;
+   const ovl=p.name!==S.focus&&boxes.some(r=>x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1]);
+   const al=ovl?baseAl*.24:baseAl;
+   b.style.transform=`translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+   b.style.opacity=al;b.style.pointerEvents=baseAl>.4?'auto':'none';
+   b.classList.toggle('ovl',ovl);
+   if(lbl){lbl.style.opacity=1;lbl.style.pointerEvents=''}
+   if(baseAl>.3&&!ovl)boxes.push([x0,y0,x1,y1]);
+   const m=rings[i];if(m){const rw=(S.t*.6+i*.17)%1,sc=m.userData.hq?(.016+rw*.065):(.011+rw*.045);m.scale.setScalar(sc);m.material.opacity=(1-rw)*(ovl?.15:(m.userData.hq?.85:.65))*f}}
  renderer.render(scene,camera)}
 function loop(t){raf=0;if(!shown||document.hidden)return;const dt=Math.min(.05,((t-last)||16)/1000);last=t;step(dt);raf=requestAnimationFrame(loop)}
 function show(b){shown=b;if(host)host.classList.toggle('on',b);if(b&&!raf&&ready){last=performance.now();raf=requestAnimationFrame(loop)}}

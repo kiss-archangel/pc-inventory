@@ -176,12 +176,17 @@ body.ov main{pointer-events:none}
 body.ov .modsec{pointer-events:auto}
 
 .pin{transform-origin:4px 50%}
-/* синхронізація точки піна та виділення підрозділів ГУ */
-.pin{transform-origin:4px 50%}
-.pin i{width:8px;height:8px;margin-left:0}
-.pin.hq{z-index:4}
-.pin.hq i{width:10px;height:10px;background:var(--ink);box-shadow:0 0 0 3px #fff,0 0 0 6px #e8552d55}
-.pin.hq span{background:var(--ink);color:#fff;font-weight:600;padding:4px 12px;box-shadow:0 6px 20px #17171a44;border:1px solid #ffffff22}
+/* синхронізація точки піна, напівпрозорість при накладанні та виділення ГУ */
+.pin{width:0;height:0;overflow:visible;display:block;transform-origin:0 0;transition:opacity .25s}
+.pin::before{left:0;top:0;width:24px;height:24px;margin:0;transform:translate(-50%,-50%)}
+.pin i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:8px;height:8px;margin:0;border-radius:50%;background:var(--ac);box-shadow:0 0 0 2px #fff,0 0 0 5px #e8552d2e}
+.pin span{position:absolute;left:11px;top:0;transform:translateY(-50%);transition:opacity .2s,background .2s,color .2s,transform .2s}
+.pin:hover{z-index:20!important;opacity:1!important}
+.pin:hover span{scale:1;transform:translateY(-50%) scale(1.06)}
+.pin.ovl{z-index:1}
+.pin.hq{z-index:6}
+.pin.hq i{width:11px;height:11px;background:var(--ink);box-shadow:0 0 0 2.5px #fff,0 0 0 6px #e8552d66}
+.pin.hq span{left:13px;background:var(--ink);color:#fff;font-weight:600;padding:4px 12px;box-shadow:0 6px 20px #17171a44;border:1px solid #ffffff22}
 .pin.hq span b{color:#ff8c6b}
 .pin.hq:hover span{background:var(--ac);color:#fff}
 .pin.hq:hover span b{color:#fff}
