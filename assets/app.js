@@ -377,7 +377,7 @@ const MET={
 cov:{n:'Покриття агентом',code:'AG',f:'%',cap:'ПК із встановленим агентом захисту',worst:'min',val:s=>pc(s.a,s.t),bad:r=>!agOf(r)},
 lin:{n:'Частка Linux',code:'LX',f:'%',cap:'ПК під керуванням Linux',worst:'min',val:s=>pc(s.l,s.t),bad:r=>osOf(r)!='Linux'},
 iss:{n:'ПК із зауваженнями',code:'!',f:'',cap:'ПК потребують уваги',worst:'max',val:(s,l,fl)=>l.filter(r=>fl.get(r.id)?.length).length,bad:(r,fl)=>!!fl.get(r.id)?.length}};
-let HS={m:'cov',g:'',c:''};
+let HS={m:'cov',g:'',c:'',u:''};
 /* ---- загони та підрозділи: єдиний порядок для всього сайту ---- */
 const DEFG=['ГУ','3 ДПРЗ','5 ДПРЗ','АРЗ','РУ ЦЗ та ПД'];
 function groupOrder(){const o=(cfg.groupOrder||DEFG).slice();cfg.units.forEach(u=>{const g=u.group||'Інше';if(!o.includes(g))o.push(g)});return o}
@@ -420,11 +420,14 @@ function ddf(el){const q=el.value.trim().toLowerCase(),m=el.closest('.ddm');m.qu
 function heroData(L0,fl){if(H('agent')&&HS.m=='cov')HS.m='lin';const M=MET[HS.m],rk=unitRank();if(HS.g&&!groupOrder().includes(HS.g))HS.g='';
 const L=HS.g?L0.filter(r=>r.group==HS.g):L0,by={},cr={};
 unitList().filter(u=>!HS.g||(u.group||'Інше')==HS.g).forEach(u=>{const c=cityOf(u.name);by[c]=by[c]||[];cr[c]=Math.min(cr[c]??9999,rk[col(u.name)]??9999)});
-L.forEach(r=>{const c=cityOf(r.unit);if(!by[c]){by[c]=[];cr[c]=rk[r.unit]??9999}by[c].push(r)});if(HS.c&&!by[HS.c])HS.c='';
-const cities=Object.keys(by).sort((a,b)=>cr[a]-cr[b]||a.localeCompare(b,'uk')),scope=HS.c?by[HS.c]:L,V=l=>M.val(stat(l),l,fl),pcs={},
+L.forEach(r=>{const c=cityOf(r.unit);if(!by[c]){by[c]=[];cr[c]=rk[r.unit]??9999}by[c].push(r)});const byU={},ucity={};unitList().filter(u=>!HS.g||(u.group||'Інше')==HS.g).forEach(u=>{const k=col(u.name);byU[k]=byU[k]||[];ucity[k]=cityOf(k)});
+L.forEach(r=>{const k=col(r.unit);if(!byU[k]){byU[k]=[];ucity[k]=cityOf(k)}byU[k].push(r)});
+if(HS.c&&!by[HS.c])HS.c='';if(HS.u&&!byU[HS.u])HS.u='';if(HS.u)HS.c=ucity[HS.u];
+const cities=Object.keys(by).sort((a,b)=>cr[a]-cr[b]||a.localeCompare(b,'uk')),scope=HS.u?byU[HS.u]:HS.c?by[HS.c]:L,V=l=>M.val(stat(l),l,fl),pcs={},
 tip=r=>[H('person')?'':(r.person||r.pos),H('model')?'':r.model].filter(Boolean).join(' · ').slice(0,60)||'ПК';
-cities.forEach(c=>pcs[c]=by[c].map(r=>({os:osOf(r),bad:!!M.bad(r,fl),tip:osTxt(r)+' · '+tip(r)+(M.bad(r,fl)?' · проблемний':'')})));
-return{M,by,cities,scope,V,L0,L,fl,pcs,pins:cities.map(c=>{const q=cityCoord(c)||fallbackPos(c);return{name:c,lat:q[0],lon:q[1],label:by[c].length?V(by[c])+M.f:'—'}})}}
+const mkp=r=>({os:osOf(r),bad:!!M.bad(r,fl),tip:osTxt(r)+' · '+tip(r)+(M.bad(r,fl)?' · проблемний':'')});cities.forEach(c=>pcs[c]=by[c].map(mkp));Object.keys(byU).forEach(k=>pcs['u:'+k]=byU[k].map(mkp));
+const cuk={};Object.keys(byU).forEach(k=>(cuk[ucity[k]]=cuk[ucity[k]]||[]).push(k));
+return{M,by,cities,scope,V,L0,L,fl,pcs,pins:Object.keys(byU).sort((a,b)=>(rk[a]??9999)-(rk[b]??9999)).map(k=>{const c=ucity[k],q=cityCoord(c)||fallbackPos(c),g=cuk[c],n=g.length,a=n>1?g.indexOf(k)/n*2*Math.PI-Math.PI/2:0,r=n>1?.05+.012*Math.min(n,8):0;return{name:'u:'+k,title:shortU(k),city:c,lat:q[0]+Math.sin(a)*r*.8,lon:q[1]+Math.cos(a)*r*1.3,label:byU[k].length?V(byU[k])+M.f:'—'}})}}
 function heroHTML(d){const{M,by,cities,scope,V,L0,L,fl}=d,s=stat(scope),val=V(scope),diff=val-V(L0),um={},rk=unitRank();
 scope.forEach(r=>(um[r.unit]=um[r.unit]||[]).push(r));
 const us=Object.keys(um).sort((a,b)=>(rk[a]??9999)-(rk[b]??9999)),items=(!HS.c&&!HS.g)?groupOrder().map(g=>({l:g,r:scope.filter(r=>r.group==g)})).filter(x=>x.r.length):us.map(u=>({l:shortU(u),r:um[u]})),
@@ -444,17 +447,17 @@ c2=`<div class="hc"><div class="hh"><span>Потребують уваги</span>
 c3=`<div class="hc"><div class="hh"><span>Операційні системи</span><span class="bd">${s.t} ПК</span></div><div class="hv">${pc(s.l,s.t)}%</div><div class="hs">працюють під Linux</div>
 <div class="seg"><i style="width:${pc(s.l,s.t)}%;background:var(--lin)"></i><i style="width:${pc(s.w,s.t)}%;background:var(--win)"></i><i style="width:${Math.max(0,100-pc(s.l,s.t)-pc(s.w,s.t))}%;background:var(--unk)"></i></div>
 <div class="s3"><div><span class="ol">● Linux</span><b>${s.l}</b></div><div><span class="ow">● Windows</span><b>${s.w}</b></div><div><span>Невідомо</span><b>${s.u}</b></div></div></div>`;
-return`<section class="hero"><div class="hl"><div class="pills">${ddown('m',ic('ov'),M.n,mi)}${ddown('g',ic('lay'),HS.g||'Усі загони',gi)}${ddown('c',ic('un'),HS.c||'Усі міста',ci,cities.length>8)}</div><div class="big" id="bigv" data-v="${val}" data-f="${M.f}">${val}${M.f}</div><div class="cap">${M.cap} · ${scope.length} ПК${HS.g?' · '+esc(HS.g):''}${HS.c?' · '+esc(HS.c):''}</div>${HS.c?'<div class="leg"><span class="ow">■ Windows</span><span class="ol">■ Ubuntu / Linux</span><span class="ou">■ ОС не вказана</span><span>▀ темний верх: проблемний ПК</span></div>':''}</div><div class="hcards">${c1}${c2}${c3}</div></section>`}
+return`<section class="hero"><div class="hl"><div class="pills">${ddown('m',ic('ov'),M.n,mi)}${ddown('g',ic('lay'),HS.g||'Усі загони',gi)}${ddown('c',ic('un'),HS.c||'Усі міста',ci,cities.length>8)}</div><div class="big" id="bigv" data-v="${val}" data-f="${M.f}">${val}${M.f}</div><div class="cap">${M.cap} · ${scope.length} ПК${HS.g?' · '+esc(HS.g):''}${HS.c?' · '+esc(HS.c):''}${HS.u?' · '+esc(shortU(HS.u)):''}</div>${HS.c?'<div class="leg"><span class="ow">■ Windows</span><span class="ol">■ Ubuntu / Linux</span><span class="ou">■ ОС не вказана</span><span>▀ темний верх: проблемний ПК</span></div>':''}</div><div class="hcards">${c1}${c2}${c3}</div></section>`}
 document.addEventListener('click',e=>{const p=e.target.closest?.('.pill'),m=e.target.closest?.('.ddm');
 document.querySelectorAll('.dd.open').forEach(x=>{if(!(p&&x===p.parentElement)&&!(m&&x===m.parentElement))x.classList.remove('open')});
 if(p){p.parentElement.classList.toggle('open');return}const it=e.target.closest?.('.ddm button');if(!it)return;
-if(it.dataset.m)HS.m=it.dataset.m;if('g' in it.dataset){HS.g=it.dataset.g;HS.c=''}if('c' in it.dataset)HS.c=it.dataset.c;if('u' in it.dataset){F.u=it.dataset.u;F.pg=0}render()});
+if(it.dataset.m)HS.m=it.dataset.m;if('g' in it.dataset){HS.g=it.dataset.g;HS.c='';HS.u=''}if('c' in it.dataset){HS.c=it.dataset.c;HS.u=''}if('u' in it.dataset){F.u=it.dataset.u;F.pg=0}render()});
 function reveal(){window._seen=window._seen||new Set();const io='IntersectionObserver'in window?new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){en.target.classList.add('in');window._seen.add(en.target.dataset.id);io.unobserve(en.target)}}),{threshold:.06}):null;
 document.querySelectorAll('.modsec .mod').forEach((e,i)=>{e.classList.add('rv');if(!io||window._seen.has(e.dataset.id)){e.classList.add('in');return}e.style.transitionDelay=Math.min(i,8)*45+'ms';io.observe(e)})}
 function animBig(){const e=document.getElementById('bigv');if(!e)return;const to=+e.dataset.v,f=e.dataset.f,from=window._bv??0;window._bv=to;if(from===to)return;const t0=performance.now();
 (function s(t){const p=Math.min(1,(t-t0)/900),k=1-Math.pow(1-p,3);e.textContent=Math.round(from+(to-from)*k)+f;if(p<1&&e.isConnected)requestAnimationFrame(s)})(t0)}
 function afterRender(){document.body.classList.toggle('ov',tab=='ov');const st=window.Stage;
-if(st&&document.body.classList.contains('has3d')){if(tab=='ov'&&window._hd){st.setData({pins:_hd.pins,pcs:_hd.pcs});st.focus(HS.c||null);st.show(true)}else st.show(false)}
+if(st&&document.body.classList.contains('has3d')){if(tab=='ov'&&window._hd){st.setData({pins:_hd.pins,pcs:_hd.pcs});st.focus(HS.u?'u:'+HS.u:HS.c||null);st.show(true)}else st.show(false)}
 if(tab=='ov'){reveal();animBig()}}
 /* ---- toast ---- */
 function toast(t,ms=2800){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';document.body.appendChild(e)}e.textContent=t;e.className='on';clearTimeout(e._t);if(ms)e._t=setTimeout(()=>e.className='',ms)}
@@ -594,5 +597,5 @@ async function ghSave(){const rp=($('#ghr').value||'').trim().split('/');if(rp.l
   else if(rp2!==pjson()&&Object.keys((r.data||{}).cfg||{}).length){const uc=applyRemote(r.data);GH.last=rp2;render();if(uc)refresh();ghStatus('ok','завантажено з GitHub о '+tmS())}
   else{GH.last=rp2;await ghPush(true)}}catch(e){ghStatus('er',e.message)}}
 function ghOff(){try{localStorage.removeItem('pcinv.ghtok');localStorage.removeItem('pcinv.ghd')}catch(e){}clearTimeout(GH.timer);ghStatus('ok','автозбереження вимкнено');render()}
-function start(){normUnits();applyPerms();if(window.Stage&&Stage.init(document.getElementById('stage'))){document.body.classList.add('has3d');Stage.onPick=n=>{HS.c=n;render()}}const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋';lb.title='Вийти ('+me.u+')';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();ghPull();setInterval(()=>{if(me&&!document.hidden)ghPull()},60000);addEventListener('focus',()=>{if(me&&Date.now()-(+RF.last||0)>15000)refresh()});silentAuth();if(PQ.length)setTimeout(pqRun,1500);}
+function start(){normUnits();applyPerms();if(window.Stage&&Stage.init(document.getElementById('stage'))){document.body.classList.add('has3d');Stage.onPick=n=>{if(n.startsWith('u:')){HS.u=n.slice(2);HS.c=cityOf(HS.u)}else{HS.c=n;HS.u=''}render()};addEventListener('keydown',e=>{if(e.key=='Escape'&&tab=='ov'&&(HS.c||HS.u)&&!document.querySelector('dialog[open]')&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName||'')){HS.c=HS.u='';render()}})}const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋';lb.title='Вийти ('+me.u+')';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();ghPull();setInterval(()=>{if(me&&!document.hidden)ghPull()},60000);addEventListener('focus',()=>{if(me&&Date.now()-(+RF.last||0)>15000)refresh()});silentAuth();if(PQ.length)setTimeout(pqRun,1500);}
 Promise.race([Promise.all([ghPull(),snapPull()]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).finally(()=>{if(authed()){document.body.classList.remove('lock');start()}else login(start)});

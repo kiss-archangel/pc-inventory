@@ -167,3 +167,7 @@ em.ow,em.ol{font-style:normal;font-weight:600}
  .hv{font-size:28px;margin-top:8px}.bars,.pbs{height:46px;margin:10px 0}.pbs i{max-height:30px}.seg{margin:14px 0}
 }
 @media(min-width:1100px) and (max-height:850px){.hc .bars,.hc .pbs{display:none}.hc .s3{margin-top:10px}}
+
+/* клік по підрозділу на карті: збільшена зона натискання, плавний зум */
+.pin::before{content:"";position:absolute;left:-8px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%}
+.pin:hover i{box-shadow:0 0 0 7px #e8552d40}.pin i{transition:box-shadow .2s}

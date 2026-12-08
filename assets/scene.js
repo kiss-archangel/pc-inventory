@@ -2,7 +2,7 @@
    Потребує assets/geo.js (контури). Глобальний об'єкт Stage. */
 (function(){
 'use strict';
-const D2R=Math.PI/180,K=.1,L0=50.981,O0=26.416,COS0=Math.cos(L0*D2R),NC=48;
+const D2R=Math.PI/180,K=.1,L0=50.981,O0=26.416,COS0=Math.cos(L0*D2R),NC=80;
 const clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),eio=t=>t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2,eo=t=>1-Math.pow(1-t,3),ss=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
@@ -65,7 +65,7 @@ function onMove(e){S.tx=e.clientX/innerWidth*2-1;S.ty=e.clientY/innerHeight*2-1;
  const h=ray.intersectObject(bld)[0],p=h&&pcAt[h.instanceId];
  if(p){tipEl.textContent=p.tip;tipEl.style.cssText='opacity:1;transform:translate('+(e.clientX-r.left+14)+'px,'+(e.clientY-r.top+14)+'px)'}else tipEl.style.opacity=0}
 function setData(d,force){const k=JSON.stringify(d);if(!force&&k==S.key)return;S.key=k;S.data=d;if(!ready)return;
- pinsEl.innerHTML=d.pins.map(p=>`<button class="pin" data-c="${esc(p.name)}"><i></i><span>${esc(p.name)} <b>${esc(p.label)}</b></span></button>`).join('');
+ pinsEl.innerHTML=d.pins.map(p=>`<button class="pin" data-c="${esc(p.name)}"><i></i><span>${esc(p.title||p.name)} <b>${esc(p.label)}</b></span></button>`).join('');
  const n=Math.min(NC,d.pins.length);dotsM.uniforms.uN.value=n;S.pp=d.pins.map(p=>xz(p.lat,p.lon));setRings();
  if(S.focus&&S.u>0){buildCity(S.focus);S.rise=-1}}
 function focus(name){if(!ready){S.want=name;return}
@@ -73,7 +73,7 @@ function focus(name){if(!ready){S.want=name;return}
  if(S.focus===name&&S.ut==1)return;
  if(S.u>0&&S.focus&&S.focus!==name)S.u=Math.min(S.u,.45);
  start(name)}
-function start(name){const i=S.data.pins.findIndex(x=>x.name==name);if(i<0)return;const p=S.data.pins[i],q=xz(p.lat,p.lon);S.focus=name;S.pend=undefined;
+function start(name){let i=S.data.pins.findIndex(x=>x.name==name);if(i<0)i=S.data.pins.findIndex(x=>x.city==name);if(i<0)return;const p=S.data.pins[i],q=xz(p.lat,p.lon);S.focus=name;S.pend=undefined;
  if(S.u==0)S.pm=mapPose();buildCity(name);S.P=new T.Vector3(q[0],0,q[1]);
  cityG.matrix.makeBasis(new T.Vector3(K,0,0),new T.Vector3(0,K,0),new T.Vector3(0,0,K));cityG.matrix.setPosition(S.P);cityG.matrixWorldNeedsUpdate=true;S.ut=1}
 function mapPose(){const a=Math.sin(S.clk*.1)*.3,d=Math.max(3.5,3.2/camera.aspect),el=56*D2R;return new T.Vector3(Math.sin(a)*d*Math.cos(el),d*Math.sin(el),Math.cos(a)*d*Math.cos(el))}
@@ -115,7 +115,7 @@ function step(dt){if(!ready)return;
  const els=pinsEl.children,sx=[];
  for(let i=0;i<els.length;i++){const b=els[i],p=pins[i];if(!p||!pp[i])continue;const v=new T.Vector3(pp[i][0],0,pp[i][1]).project(camera),x=(v.x+1)/2*W,y=(1-v.y)/2*H,
    al=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;b.style.transform=`translate(${x}px,${y}px)`;b.style.scale=String(.7+.3*(cp[i]||0));b.style.opacity=al;b.style.pointerEvents=al>.4?'auto':'none';
-   const hid=sx.some(s=>Math.abs(s[0]-x)<92&&Math.abs(s[1]-y)<24);b.lastChild.style.opacity=(hid&&p.name!==S.focus)?0:1;if(al>.3&&!hid)sx.push([x,y])}
+   const hid=sx.some(s=>Math.abs(s[0]-x)<92&&Math.abs(s[1]-y)<24);const hl=hid&&p.name!==S.focus;b.lastChild.style.opacity=hl?0:1;b.lastChild.style.pointerEvents=hl?'none':'';b.style.width=hl?'14px':'';if(al>.3&&!hid)sx.push([x,y])}
  renderer.render(scene,camera)}
 function loop(t){raf=0;if(!shown||document.hidden)return;const dt=Math.min(.05,((t-last)||16)/1000);last=t;step(dt);raf=requestAnimationFrame(loop)}
 function show(b){shown=b;if(host)host.classList.toggle('on',b);if(b&&!raf&&ready){last=performance.now();raf=requestAnimationFrame(loop)}}
