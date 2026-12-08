@@ -113,7 +113,7 @@ body:not(.has3d) .hero{background:radial-gradient(60% 55% at 70% 40%,#ececf0,#fb
 .dv:nth-child(2){animation-delay:.04s}.dv:nth-child(3){animation-delay:.08s}.dv:nth-child(4){animation-delay:.12s}.dv:nth-child(5){animation-delay:.16s}.dv:nth-child(6){animation-delay:.2s}.dv:nth-child(n+7){animation-delay:.24s}
 .dvt{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px}
 .dvb{display:flex;flex-direction:column;gap:6px}.bg{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-style:normal}
-.bg.win{background:#eef0f6;color:#3a4a73}.bg.lin{background:#e8552d16;color:var(--ac)}.bg.unk{background:#f1f1f4;color:var(--m)}.bg.ok{background:#f1f1f4;color:#2a2a30}.bg.wn{background:#e8552d16;color:var(--ac)}.bg.noag{background:var(--ac);color:#fff}
+.bg.win{background:#2f9bff1f}.bg.lin{background:#f5871f22}.bg.unk{background:#f1f1f4;color:var(--m)}.bg.ok{background:#f1f1f4;color:#2a2a30}.bg.wn{background:#e8552d16;color:var(--ac)}.bg.noag{background:var(--ac);color:#fff}
 .dv b{font-size:15px;font-weight:600;letter-spacing:-.01em}.dv span.dvu{color:#4a4a52;font-size:13px}.dv span.dvp{color:var(--m);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dv em.dvn{font-style:normal;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#9a9aa3;margin-top:2px}
 .tw.rg tr[data-id]{cursor:pointer}.tw.rg td b{font-weight:600}.tw.rg th{padding:12px 14px}.tw.rg td{padding:12px 14px}
 .osc{display:inline-flex;align-items:center;gap:8px}.osc svg{color:#55555d}
@@ -144,3 +144,13 @@ body.h-person .tw.rg tr>:nth-child(3),body.h-net .tw.rg tr>:nth-child(5),body.h-
 .qop{padding:12px 0;border-bottom:1px solid #f0f0f3}.qop:last-of-type{border-bottom:0}.qop b{font-weight:600}
 table.qd{width:100%;font-size:12.5px;margin-top:8px;border-collapse:collapse}table.qd th,table.qd td{padding:5px 8px;border-bottom:1px solid #f0f0f3;text-align:left;vertical-align:top}table.qd td:nth-child(2){color:var(--ac)}
 .fm textarea{width:100%;resize:vertical;font:inherit;min-height:44px}
+
+/* кольори ОС: Windows блакитний, Ubuntu/Linux оранжевий */
+:root{--win:#2f9bff;--lin:#f5871f;--unk:#c3c3cb}
+.oc{display:inline-flex}.oc svg,.osc .oc svg{color:inherit}
+.ow,.hs .ow,.s3 span.ow,.gh span em.ow{color:var(--win)}.ol,.s3 span.ol,.gh span em.ol{color:var(--lin)}.ou{color:#62626c}
+em.ow,em.ol{font-style:normal;font-weight:600}
+.kpi .v.win{color:var(--win)}.kpi .v.lin{color:var(--lin)}
+.kc.cw .ki{background:#2f9bff1f;color:var(--win)}.kc.cl .ki{background:#f5871f22;color:var(--lin)}
+.leg{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;font-weight:500}
+.osc:has(.ow){color:var(--win)}.osc:has(.ol){color:var(--lin)}

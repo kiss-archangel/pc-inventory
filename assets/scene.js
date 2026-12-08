@@ -8,7 +8,7 @@ const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.i
 const hash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const xz=(lat,lon)=>[(lon-O0)*COS0,-(lat-L0)];
-let T,host,renderer,scene,camera,cityG,bld,ground,hemi,sun,dotsM,ctxM,lineM,pinsEl,tipEl,ray,ready=false,shown=false,raf=0,last=0,W=1,H=1,dpr=1;
+let caps,T,host,renderer,scene,camera,cityG,bld,ground,hemi,sun,dotsM,ctxM,lineM,pinsEl,tipEl,ray,ready=false,shown=false,raf=0,last=0,W=1,H=1,dpr=1;
 const S={u:0,ut:0,clk:0,t:0,focus:null,pend:undefined,data:{pins:[],pcs:{}},key:'',px:0,py:0,tx:0,ty:0,pm:null,P:null,rise:-1,n:0};
 let th=[],dl=[],cx=[],cz=[],sw=[],pcAt=[];
 const MAXC=1300,TMAX=260;
@@ -40,6 +40,7 @@ function init(el){
  cityG=new T.Group();cityG.matrixAutoUpdate=false;scene.add(cityG);
  const bg=new T.BoxGeometry(1,1,1);bg.translate(0,.5,0);
  bld=new T.InstancedMesh(bg,new T.MeshLambertMaterial({color:0xffffff}),MAXC);bld.count=0;bld.frustumCulled=false;bld.instanceColor=new T.InstancedBufferAttribute(new Float32Array(MAXC*3),3);cityG.add(bld);
+ caps=new T.InstancedMesh(bg,new T.MeshBasicMaterial({color:0x17171a}),TMAX);caps.count=0;caps.frustumCulled=false;cityG.add(caps);
  ground=new T.Mesh(new T.PlaneGeometry(3.2,3.2).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:radTex(252,255),transparent:true,depthWrite:false,fog:false,opacity:0}));ground.position.y=-.003;ground.renderOrder=-1;cityG.add(ground);
  hemi=new T.HemisphereLight(0xffffff,0xb9b9c2,.6);scene.add(hemi);sun=new T.DirectionalLight(0xffffff,.6);sun.position.set(-1,1.7,1.1);cityG.add(sun);cityG.add(sun.target);
  pinsEl=document.createElement('div');pinsEl.className='pins';host.appendChild(pinsEl);tipEl=document.createElement('div');tipEl.className='tip';host.appendChild(tipEl);
@@ -73,11 +74,12 @@ function buildCity(name){const pcs=(S.data.pcs[name]||[]).slice(0,TMAX),rnd=rng(
  sh.slice(0,order.length).forEach((p,k)=>tw.set(order[k],p));
  const col=new T.Color,n=Math.min(cells.length,MAXC);th=[];dl=[];cx=[];cz=[];sw=[];pcAt=[];
  for(let i=0;i<n;i++){const q=cells[i],p=tw.get(i),l=rnd();cx.push(q.x);cz.push(q.z);dl.push(clamp(q.r/.8));pcAt.push(p||null);
-  if(p){th.push(p.bad?.3+rnd()*.4:.1+rnd()*.26);sw.push(.026+rnd()*.008);if(p.bad)col.setRGB(.91,.333+l*.04,.176+l*.03);else{const v=.52+l*.12;col.setRGB(v*.98,v,v*1.02)}}
+  if(p){th.push(p.bad?.3+rnd()*.4:.1+rnd()*.26);sw.push(.026+rnd()*.008);col.setHex(p.os=='Windows'?0x2f9bff:p.os=='Linux'?0xf5871f:0x62626c)}
   else{th.push(.014+Math.pow(rnd(),2.1)*.17*(1.25-q.r));sw.push(.02+rnd()*.014);const v=.68+l*.16;col.setRGB(v*.98,v,v*1.02)}
   col.toArray(bld.instanceColor.array,i*3)}
  bld.count=n;bld.instanceColor.needsUpdate=true;S.n=n;S.rise=-1}
-function place(r){const o=new T.Object3D;for(let i=0;i<S.n;i++){const p=clamp(r*1.9-dl[i]*.9);o.position.set(cx[i],0,cz[i]);o.scale.set(sw[i],Math.max(th[i]*eo(p),.0004),sw[i]);o.updateMatrix();bld.setMatrixAt(i,o.matrix)}bld.instanceMatrix.needsUpdate=true}
+function place(r){const o=new T.Object3D;let m=0;for(let i=0;i<S.n;i++){const p=clamp(r*1.9-dl[i]*.9);o.position.set(cx[i],0,cz[i]);o.scale.set(sw[i],Math.max(th[i]*eo(p),.0004),sw[i]);o.updateMatrix();bld.setMatrixAt(i,o.matrix);
+  if(pcAt[i]&&pcAt[i].bad){o.position.y=o.scale.y;o.scale.set(sw[i]*1.04,.022*eo(p)+.0001,sw[i]*1.04);o.updateMatrix();caps.setMatrixAt(m++,o.matrix)}}caps.count=m;caps.instanceMatrix.needsUpdate=true;bld.instanceMatrix.needsUpdate=true}
 function step(dt){if(!ready)return;
  if(S.u!=S.ut){const d=dt/2.8;S.u=S.ut>S.u?Math.min(S.ut,S.u+d):Math.max(S.ut,S.u-d);
   if(S.u==0&&S.pend!==undefined){const nx=S.pend;S.pend=undefined;S.focus=null;if(nx)start(nx)}}
@@ -93,7 +95,7 @@ function step(dt){if(!ready)return;
  const k=pos.distanceTo(tgt)*.012*(1-e1*.4);camera.position.addScaledVector(new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0),S.px*k).addScaledVector(new T.Vector3(0,1,0),-S.py*k*.7);camera.lookAt(tgt);
  camera.setViewOffset(W,H,-W*(.15*(1-e1)+.08*e1),H*(.13*e1+.17*(1-e1)),W,H);
  const f=1-ss(.5,.9,u);dotsM.uniforms.uFade.value=ctxM.uniforms.uFade.value=f;lineM.opacity=.3*f;S.shadow.material.opacity=f;ground.material.opacity=ss(.5,.95,u);
- const rs=eio(clamp((u-.5)/.5));if(Math.abs(rs-S.rise)>.002){place(rs);S.rise=rs}bld.visible=ground.visible=u>.4;
+ const rs=eio(clamp((u-.5)/.5));if(Math.abs(rs-S.rise)>.002){place(rs);S.rise=rs}bld.visible=caps.visible=ground.visible=u>.4;
  // міста «вмикаються» по черзі
  const pins=S.data.pins,pp=S.pp||[],ac=dotsM.uniforms.uC.value,cp=[];
  for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.6-i*.12)/.8));ac[i].set(pp[i][0],pp[i][1],a);cp[i]=a}
