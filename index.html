@@ -12,7 +12,8 @@
 <header>
 <h1><span class="logo"></span>Облік ПК</h1><span class="org">Агенти захисту</span>
 <div class="sp"></div><nav id="nav"></nav>
-<div class="st"><span class="dot" id="dot"></span><span id="stt">—</span></div>
+<div class="st" onclick="syncDlg()" title="Стан синхронізації з таблицею" style="cursor:pointer"><span class="dot" id="dot"></span><span id="stt">—</span></div>
+<button class="btn" id="gbtn" onclick="signIn()" style="display:none">🔑 Увійти через Google</button>
 <button class="btn ib" onclick="swarm()" title="Повторити анімацію">✨</button><button class="btn ib" onclick="refresh()" title="Оновити">⟳</button><button class="btn ib" onclick="logout()" title="Вийти">⎋</button>
 </header>
 <div id="stage"></div>
