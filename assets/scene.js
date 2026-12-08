@@ -47,6 +47,7 @@ function init(el){
  pinsEl=document.createElement('div');pinsEl.className='pins';host.appendChild(pinsEl);tipEl=document.createElement('div');tipEl.className='tip';host.appendChild(tipEl);
  pinsEl.addEventListener('click',e=>{const b=e.target.closest('.pin');if(b&&Stage.onPick)Stage.onPick(b.dataset.c)});
  addEventListener('resize',resize);addEventListener('pointermove',onMove,{passive:true});
+ addEventListener('click',e=>{if(!ready||!shown||S.u<.97||e.button||e.target.closest?.('.hcards,.pills,.big,.ddm,header,.modsec,dialog,.pin'))return;const r=host.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);const h=ray.intersectObject(bld)[0],p=h&&pcAt[h.instanceId];if(p&&p.id&&Stage.onPickPC)Stage.onPickPC(p.id)});
  resize();ready=true;setData(S.data,true);if(S.want!==undefined)focus(S.want);return true}
 function extras(riv){
  riv.forEach(r=>{const s=new T.Shape(r.map(p=>new T.Vector2(p[0],-p[1])));const m=new T.Mesh(new T.ShapeGeometry(s).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x2f9bff,transparent:true,opacity:.07,depthWrite:false,fog:false}));m.position.y=-.002;scene.add(m);rings.fill=m;
@@ -63,7 +64,7 @@ function onMove(e){S.tx=e.clientX/innerWidth*2-1;S.ty=e.clientY/innerHeight*2-1;
  if(!ready||S.u<.97||(e.target.closest&&e.target.closest('.hcards,.pills,.big,.ddm,header'))){tipEl.style.opacity=0;return}
  const r=host.getBoundingClientRect();ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1),camera);
  const h=ray.intersectObject(bld)[0],p=h&&pcAt[h.instanceId];
- if(p){tipEl.textContent=p.tip;tipEl.style.cssText='opacity:1;transform:translate('+(e.clientX-r.left+14)+'px,'+(e.clientY-r.top+14)+'px)'}else tipEl.style.opacity=0}
+ if(p){tipEl.textContent=p.tip;tipEl.style.cssText='opacity:1;transform:translate('+(e.clientX-r.left+14)+'px,'+(e.clientY-r.top+14)+'px)';document.body.style.cursor='pointer'}else{tipEl.style.opacity=0;document.body.style.cursor=''}}
 function setData(d,force){const k=JSON.stringify(d);if(!force&&k==S.key)return;S.key=k;S.data=d;if(!ready)return;
  pinsEl.innerHTML=d.pins.map(p=>`<button class="pin${p.hq?' hq':''}" data-c="${esc(p.name)}"><i></i><span>${esc(p.title||p.name)} <b>${esc(p.label)}</b></span></button>`).join('');
  const n=Math.min(NC,d.pins.length);dotsM.uniforms.uN.value=n;S.pp=d.pins.map(p=>xz(p.lat,p.lon));setRings();
@@ -128,7 +129,7 @@ function step(dt){if(!ready)return;
    const m=rings[i];if(m){const rw=(S.t*.6+i*.17)%1,sc=m.userData.hq?(.016+rw*.065):(.011+rw*.045);m.scale.setScalar(sc);m.material.opacity=(1-rw)*(ovl?.15:(m.userData.hq?.85:.65))*f}}
  renderer.render(scene,camera)}
 function loop(t){raf=0;if(!shown||document.hidden)return;const dt=Math.min(.05,((t-last)||16)/1000);last=t;step(dt);raf=requestAnimationFrame(loop)}
-function show(b){shown=b;if(host)host.classList.toggle('on',b);if(b&&!raf&&ready){last=performance.now();raf=requestAnimationFrame(loop)}}
+function show(b){shown=b;if(!b)document.body.style.cursor='';if(host)host.classList.toggle('on',b);if(b&&!raf&&ready){last=performance.now();raf=requestAnimationFrame(loop)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&shown&&!raf&&ready){last=performance.now();raf=requestAnimationFrame(loop)}});
-window.Stage={init,setData,focus,show,onPick:null,_step:step,_state:S,_resize:resize};
+window.Stage={init,setData,focus,show,onPick:null,onPickPC:null,_step:step,_state:S,_resize:resize};
 })();
