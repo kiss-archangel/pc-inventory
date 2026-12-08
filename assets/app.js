@@ -259,7 +259,16 @@ ${s.length?`<div class="warn">Не вдалося прочитати ${s.length}
 /* ---------- actions ---------- */
 function introSet(k,v){cfg[k]=v;sv('cfg',cfg);if(k=='introSpeed')$('#vsp').textContent=v+'×';if(k=='introCount')$('#vct').textContent=v}
 function saveSrc(){const v=$('#sid').value,m=v.match(/\/d\/([\w-]+)/);cfg.id=m?m[1]:v.trim();cfg.every=+$('#sev').value;cfg.api=$('#sapi').value.trim();cfg.cid=$('#scid').value.trim();cfg.intro=$('#sin').checked;sv('cfg',cfg);auto();refresh()}
-function fld(k,n,v){v=v||'';const big=k!='unit'&&(/\n/.test(v)||v.length>48||['note','model','pos','person'].includes(k));
+const SEL_OPTS={
+ agent:[['','— не вибрано —'],['ТАК','Так'],['ні','Ні']],
+ ver:[['','— не вибрано —'],['Trelix','Trelix'],['Cortex','Cortex']],
+ win:[['','— не вибрано —'],['Windows 11','Windows 11'],['Windows 10','Windows 10']],
+ ubu:[['','— не вибрано —'],['Ubuntu 24.04.4','Ubuntu 24.04.4']],
+ type:[['','— не вибрано —'],['Моноблок','Моноблок'],['Ноутбук','Ноутбук'],['ПК','ПК'],['Міні ПК','Міні ПК']]
+};
+function fld(k,n,v){v=v||'';if(SEL_OPTS[k]){const opts=SEL_OPTS[k].slice();if(v&&!opts.some(([x])=>x.toLowerCase()==v.toLowerCase()))opts.push([v,v]);
+  return`<label>${n}<select name="${k}">${opts.map(([x,t])=>`<option value="${esc(x)}" ${x.toLowerCase()==v.toLowerCase()?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`}
+ const big=k!='unit'&&(/\n/.test(v)||v.length>48||['note','model','pos','person'].includes(k));
  return`<label class="${big?'w':''}">${n}${big?`<textarea name="${k}" rows="2">${esc(v)}</textarea>`:`<input name="${k}" ${k=='unit'?'list="ul"':''} value="${esc(v)}">`}</label>`}
 function edit(id){if(!canEdit())return;const r=id?data().find(x=>x.id==id):{unit:F.u};if(id&&!r)return;const d=$('#dlg');
  d.innerHTML=`<h2>${id?'Редагування':'Новий ПК'}</h2><datalist id="ul">${cfg.units.map(u=>`<option value="${esc(col(u.name))}">`).join('')}</datalist><div class="fm">${FIELDS.filter(([k])=>!hk().has(k)).map(([k,n])=>fld(k,n,r[k])).join('')}</div>
