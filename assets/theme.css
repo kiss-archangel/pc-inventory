@@ -154,3 +154,16 @@ em.ow,em.ol{font-style:normal;font-weight:600}
 .kc.cw .ki{background:#2f9bff1f;color:var(--win)}.kc.cl .ki{background:#f5871f22;color:var(--lin)}
 .leg{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;font-weight:500}
 .osc:has(.ow){color:var(--win)}.osc:has(.ol){color:var(--lin)}
+
+/* карта на всю сторінку */
+.hero{min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px)}
+.hero:after{height:90px}
+.pin:hover{z-index:5}.pin:hover span{opacity:1!important;background:var(--ink);color:#fff}
+.pin span{transition:opacity .2s,background .2s,color .2s,scale .2s}.pin:hover span{scale:1.15}
+@media(min-width:1100px){
+ .hero{height:calc(100vh - 64px);min-height:560px;pointer-events:none}
+ .hero>.hcards{position:absolute;right:20px;top:20px;bottom:20px;width:280px;flex-direction:column;gap:12px;overflow-y:auto;padding:0;margin:0;pointer-events:auto}
+ .hc{flex:none;padding:14px 18px;background:#ffffffd9;backdrop-filter:blur(14px);border-radius:20px}
+ .hv{font-size:28px;margin-top:8px}.bars,.pbs{height:46px;margin:10px 0}.pbs i{max-height:30px}.seg{margin:14px 0}
+}
+@media(min-width:1100px) and (max-height:850px){.hc .bars,.hc .pbs{display:none}.hc .s3{margin-top:10px}}
