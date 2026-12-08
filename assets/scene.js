@@ -56,8 +56,8 @@ function extras(riv){
    vertexShader:'attribute float al;uniform float uT,uS;varying float v;void main(){v=pow(fract(al*3.-uT*.22),5.);gl_PointSize=(1.5+v*3.5)*uS;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:'uniform float uFade;varying float v;void main(){if(length(gl_PointCoord-.5)>.5)discard;gl_FragColor=vec4(mix(vec3(.18,.61,1.),vec3(.96,.53,.12),v),(.25+.75*v)*uFade);}'});
   scene.add(new T.Points(g,edgeM))})}
-function setRings(){rings.forEach(m=>{scene.remove(m);m.material.dispose()});rings.length=0;const g=rings.geo||(rings.geo=new T.RingGeometry(.82,1,40).rotateX(-Math.PI/2));
- S.pp.forEach(p=>{const m=new T.Mesh(g,new T.MeshBasicMaterial({color:0xe8552d,transparent:true,depthWrite:false,fog:false}));m.position.set(p[0],.006,p[1]);scene.add(m);rings.push(m)})}
+function setRings(){rings.forEach(m=>{scene.remove(m);m.material.dispose()});rings.length=0;const g=rings.geo||(rings.geo=new T.RingGeometry(.75,1,40).rotateX(-Math.PI/2));
+ S.pp.forEach((p,idx)=>{const isHQ=S.data.pins[idx]?.hq,m=new T.Mesh(g,new T.MeshBasicMaterial({color:isHQ?0x17171a:0xe8552d,transparent:true,depthWrite:false,fog:false}));m.position.set(p[0],.006,p[1]);m.userData.hq=isHQ;scene.add(m);rings.push(m)})}
 function resize(){W=Math.max(1,host.clientWidth||innerWidth);H=Math.max(1,host.clientHeight||innerHeight);renderer.setSize(W,H,false);camera.aspect=W/H;camera.updateProjectionMatrix();const s=H*dpr/(2*Math.tan(camera.fov*D2R/2));dotsM.uniforms.uScale.value=ctxM.uniforms.uScale.value=s}
 function onMove(e){S.tx=e.clientX/innerWidth*2-1;S.ty=e.clientY/innerHeight*2-1;
  if(!ready||S.u<.97||(e.target.closest&&e.target.closest('.hcards,.pills,.big,.ddm,header'))){tipEl.style.opacity=0;return}
@@ -65,7 +65,7 @@ function onMove(e){S.tx=e.clientX/innerWidth*2-1;S.ty=e.clientY/innerHeight*2-1;
  const h=ray.intersectObject(bld)[0],p=h&&pcAt[h.instanceId];
  if(p){tipEl.textContent=p.tip;tipEl.style.cssText='opacity:1;transform:translate('+(e.clientX-r.left+14)+'px,'+(e.clientY-r.top+14)+'px)'}else tipEl.style.opacity=0}
 function setData(d,force){const k=JSON.stringify(d);if(!force&&k==S.key)return;S.key=k;S.data=d;if(!ready)return;
- pinsEl.innerHTML=d.pins.map(p=>`<button class="pin" data-c="${esc(p.name)}"><i></i><span>${esc(p.title||p.name)} <b>${esc(p.label)}</b></span></button>`).join('');
+ pinsEl.innerHTML=d.pins.map(p=>`<button class="pin${p.hq?' hq':''}" data-c="${esc(p.name)}"><i></i><span>${esc(p.title||p.name)} <b>${esc(p.label)}</b></span></button>`).join('');
  const n=Math.min(NC,d.pins.length);dotsM.uniforms.uN.value=n;S.pp=d.pins.map(p=>xz(p.lat,p.lon));setRings();
  if(S.focus&&S.u>0){buildCity(S.focus);S.rise=-1}}
 function focus(name){if(!ready){S.want=name;return}
@@ -107,15 +107,16 @@ function step(dt){if(!ready)return;
  const k=pos.distanceTo(tgt)*.012*(1-e1*.4);camera.position.addScaledVector(new T.Vector3().setFromMatrixColumn(camera.matrixWorld,0),S.px*k).addScaledVector(new T.Vector3(0,1,0),-S.py*k*.7);camera.lookAt(tgt);
  const wide=W>=1100;camera.setViewOffset(W,H,wide?W*.04:0,wide?H*(.08*e1-.01):H*(.13*e1+.15*(1-e1)),W,H);
  const f=1-ss(.5,.9,u);dotsM.uniforms.uFade.value=ctxM.uniforms.uFade.value=f;lineM.opacity=.3*f;dotsM.uniforms.uT.value=S.t;edgeM.uniforms.uT.value=S.t;edgeM.uniforms.uFade.value=f;rings.fill.material.opacity=.07*f;
- rings.forEach((m,i)=>{const w=(S.t*.6+i*.17)%1;m.scale.setScalar(.012+w*.055);m.material.opacity=(1-w)*.7*f});S.shadow.material.opacity=f;ground.material.opacity=ss(.5,.95,u);
+ S.shadow.material.opacity=f;ground.material.opacity=ss(.5,.95,u);
  const rs=eo(clamp((u-.35)/.65));if(Math.abs(rs-S.rise)>.002){place(rs);S.rise=rs}bld.visible=caps.visible=ground.visible=u>.4;
  // міста «вмикаються» по черзі
  const pins=S.data.pins,pp=S.pp||[],ac=dotsM.uniforms.uC.value,cp=[];
- for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.6-i*.12)/.8));ac[i].set(pp[i][0],pp[i][1],a);cp[i]=a}
+ for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.6-i*.12)/.8));ac[i].set(pp[i][0],pp[i][1],a*(pins[i]?.hq?1.25:.85));cp[i]=a}
+ rings.forEach((m,i)=>{const w=(S.t*.6+i*.17)%1,sc=m.userData.hq?(.018+w*.075):(.012+w*.055);m.scale.setScalar(sc);m.material.opacity=(1-w)*(m.userData.hq?.9:.7)*f});
  const els=pinsEl.children,sx=[];
- for(let i=0;i<els.length;i++){const b=els[i],p=pins[i];if(!p||!pp[i])continue;const v=new T.Vector3(pp[i][0],0,pp[i][1]).project(camera),x=(v.x+1)/2*W,y=(1-v.y)/2*H,
-   al=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;b.style.transform=`translate(${x}px,${y}px) translateY(-50%)`;b.style.scale=String(.7+.3*(cp[i]||0));b.style.opacity=al;b.style.pointerEvents=al>.4?'auto':'none';
-   const hid=sx.some(s=>Math.abs(s[0]-x)<92&&Math.abs(s[1]-y)<24);const hl=hid&&p.name!==S.focus;b.lastChild.style.opacity=hl?0:1;b.lastChild.style.pointerEvents=hl?'none':'';b.style.width=hl?'14px':'';if(al>.3&&!hid)sx.push([x,y])}
+ for(let i=0;i<els.length;i++){const b=els[i],p=pins[i];if(!p||!pp[i])continue;const v=new T.Vector3(pp[i][0],.006,pp[i][1]).project(camera),x=(v.x+1)/2*W,y=(1-v.y)/2*H,
+   al=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;b.style.transform=`translate(${x}px,${y}px) translate(-4px,-50%)`;b.style.scale=String(.7+.3*(cp[i]||0));b.style.opacity=al;b.style.pointerEvents=al>.4?'auto':'none';
+   const hid=!p.hq&&p.name!==S.focus&&sx.some(s=>Math.abs(s[0]-x)<92&&Math.abs(s[1]-y)<24);b.lastChild.style.opacity=hid?0:1;b.lastChild.style.pointerEvents=hid?'none':'';b.style.width=hid?'14px':'';if(al>.3&&(!hid||p.hq))sx.push([x,y])}
  renderer.render(scene,camera)}
 function loop(t){raf=0;if(!shown||document.hidden)return;const dt=Math.min(.05,((t-last)||16)/1000);last=t;step(dt);raf=requestAnimationFrame(loop)}
 function show(b){shown=b;if(host)host.classList.toggle('on',b);if(b&&!raf&&ready){last=performance.now();raf=requestAnimationFrame(loop)}}

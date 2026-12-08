@@ -176,3 +176,12 @@ body.ov main{pointer-events:none}
 body.ov .modsec{pointer-events:auto}
 
 .pin{transform-origin:4px 50%}
+/* синхронізація точки піна та виділення підрозділів ГУ */
+.pin{transform-origin:4px 50%}
+.pin i{width:8px;height:8px;margin-left:0}
+.pin.hq{z-index:4}
+.pin.hq i{width:10px;height:10px;background:var(--ink);box-shadow:0 0 0 3px #fff,0 0 0 6px #e8552d55}
+.pin.hq span{background:var(--ink);color:#fff;font-weight:600;padding:4px 12px;box-shadow:0 6px 20px #17171a44;border:1px solid #ffffff22}
+.pin.hq span b{color:#ff8c6b}
+.pin.hq:hover span{background:var(--ac);color:#fff}
+.pin.hq:hover span b{color:#fff}
