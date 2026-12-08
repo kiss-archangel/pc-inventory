@@ -25,7 +25,7 @@ if(!/^\d+$/.test(r[0])){if(ne.length>1)un.push({row:i+1,t:ne.slice(0,4).join(' �
 const o={id:label+'#'+i,unit:label,group:u.group||'Інше',dept,_row:i};maxNo=Math.max(maxNo,parseInt(r[0])||0);for(const k in m)o[k]=(r[m[k]]||'').replace(/^-$/,'');
 if(!o.dept&&/^(Відділ|Сектор)\s*№?\s*\d/i.test(o.note||''))o.dept=o.note;
 FIELDS.forEach(([k])=>{if(!(k in o))o[k]=''});out.push(o)}
-NN[label]=un;if(title)SM[label]={title,map:m,ncols:Math.max(rows[hi].length,...Object.values(m).map(x=>x+1)),maxNo};return out}
+NN[label]=un;if(title)SM[label]={title,gid:GIDS[title],hi,map:m,ncols:Math.max(rows[hi].length,...Object.values(m).map(x=>x+1)),maxNo};return out}
 async function getSheet(n){const b=`https://docs.google.com/spreadsheets/d/${cfg.id}/gviz/tq?tqx=out:csv&sheet=`;
 let r=await fetch(b+encodeURIComponent(n));if(!r.ok&&col(n)!==n)r=await fetch(b+encodeURIComponent(col(n)));if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
 /* ---- структура з аркуша «Загальна»: загони, підрозділи, порядок ---- */
@@ -494,8 +494,12 @@ async function rowGet(sm,n){const j=await sh('GET','/values/'+encodeURIComponent
 async function writeCells(unit,rowIdx,ch){const sm=needSM(unit),n=rowIdx+1,data=[];for(const k in ch){if(k=='unit'||!(k in sm.map))continue;data.push({range:qs(sm.title)+'!'+colL(sm.map[k])+n,values:[[ch[k]]]})}
  if(!data.length)return;await sh('POST','/values:batchUpdate',{valueInputOption:'RAW',data});
  const got=await rowGet(sm,n);if(Object.keys(ch).some(k=>k in sm.map&&nv(got[sm.map[k]])!==nv(ch[k])))throw new SE('Перевірка запису не пройшла — повторюю','net')}
+async function copyRowValidation(sm,newRow1){const gid=sm.gid??GIDS[sm.title];if(gid==null||!newRow1||newRow1<=sm.hi+2)return;
+ const srcIdx=newRow1-2,dstIdx=newRow1-1;
+ await sh('POST',':batchUpdate',{requests:[{copyPaste:{source:{sheetId:gid,startRowIndex:srcIdx,endRowIndex:srcIdx+1,startColumnIndex:0,endColumnIndex:sm.ncols},destination:{sheetId:gid,startRowIndex:dstIdx,endRowIndex:dstIdx+1,startColumnIndex:0,endColumnIndex:sm.ncols},pasteType:'PASTE_DATA_VALIDATION',pasteOrientation:'NORMAL'}}]}).catch(()=>{})}
 async function appendRow(unit,rec){const sm=needSM(unit),row=Array(sm.ncols).fill('');for(const k in sm.map)if(rec[k]!==undefined)row[sm.map[k]]=rec[k];row[0]=sm.maxNo+1;
  const j=await sh('POST','/values/'+encodeURIComponent(qs(sm.title)+'!A1')+':append?valueInputOption=RAW&insertDataOption=INSERT_ROWS',{values:[row]}),rg=(j.updates&&j.updates.updatedRange)||'';
+ const mRow=rg.match(/![A-Z]+(\d+)/);if(mRow)await copyRowValidation(sm,parseInt(mRow[1],10));
  if(rg){const v=await sh('GET','/values/'+encodeURIComponent(rg)),got=(v.values&&v.values[0])||[];if(['person','model','mac','inv','name'].some(k=>k in sm.map&&nv(got[sm.map[k]])!==nv(rec[k])))throw new SE('Перевірка запису не пройшла — повторюю','net')}}
 async function delRow(unit,r){const sm=needSM(unit),gid=GIDS[sm.title];if(gid==null)throw new SE('Не знайдено аркуш у таблиці','fatal');
  await sh('POST',':batchUpdate',{requests:[{deleteDimension:{range:{sheetId:gid,dimension:'ROWS',startIndex:r._row,endIndex:r._row+1}}}]})}
