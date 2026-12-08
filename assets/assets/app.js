@@ -1,4 +1,4 @@
-const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v3';
+const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v4';
 const ID0=CFG0.sheetId||'';
 const GR={'ГУ':['ГУ','РЦУНС','ЦОЗ ЕК та ІТ'],
 '3 ДПРЗ':['1 ДПРЧ (м. Рівне)','2 ДПРЧ  (м. Рівне)','3 ДПРЧ   (м. Рівне)','4 ДПРЧ (с-ще. Клевань)','5 ДПРЧ    (м. Дубно)','6 ДПРЧ (с-ще. Млинів)','7 ДПРЧ   (м. Радивилів)','17 ДПРЧ   (м. Острог)','18 ДПРЧ   (м. Здолбунів)','24 ДПРЧ (с-ще. Демидівка)','25 ДПРЧ   (м. Рівне)','26 ДПРЧ (с-ще. Мізоч)','1 ДПРП   (с.Деражне)','2 ДПРП   (с. Козин)','5 ДПРП (с-ще. Квасилів)','6 ДПРП (с-ще.Острожець)','ЧСТ (3ДПРЗ)'],
@@ -48,16 +48,18 @@ function deriveStruct(j){const gz=j['Загальна'];if(!gz)return false;cons
  const go=[...new Set(units.map(u=>u.group))],before=JSON.stringify([cfg.units,cfg.groupOrder,cfg.struct]);
  cfg.units=units;cfg.groupOrder=go;cfg.struct=entries;if(JSON.stringify([cfg.units,cfg.groupOrder,cfg.struct])!==before)sv('cfg',cfg);return true}
 const hasHdr=rows=>(rows||[]).some(r=>r.some(c=>col(c).toLowerCase().includes('модель пк')));
-async function refresh(force){if(RF.busy){RF.again=1;return}RF.busy=1;if(src=='file')src='sheet';
+async function refresh(force){if(!tok&&!cfg.api&&cfg.cid&&!RF.noWait&&localStorage.getItem('pcinv.gok')){if(!RF.ok)dot('ld','Вхід через Google…');return}if(RF.busy){RF.again=1;return}RF.busy=1;if(src=='file')src='sheet';
  try{if(!RF.ok)dot('ld','Завантаження…');window._oa=!!tok;let res;
   if(tok||cfg.api){let j;try{j=tok?await viaOAuth():await(await fetch(cfg.api)).json()}catch(e){dot('er',e instanceof TypeError?'Немає зв’язку — показано останні дані':e.message);updG();if(!base.length)render();return}
    const fp=hh(JSON.stringify(j));if(!force&&fp===RF.fp&&base.length){RF.last=new Date();setSync();return}
    if(cfg.autoStruct!==false)deriveStruct(j);else{reconcileUnits(Object.keys(j).filter(n=>hasHdr(j[n])));Object.keys(j).forEach(n=>{if(!cfg.units.some(x=>col(x.name)==col(n))&&hasHdr(j[n]))cfg.units.push({name:n,group:'Інше'})})}
    const titles=Object.keys(j);res=cfg.units.map(u=>{const n=titles.find(t=>col(t)==col(u.name));return n?{u,recs:parse(j[n],u,tok?n:'')}:null}).filter(Boolean);RF.fp=fp}
-  else res=await Promise.all(cfg.units.map(async u=>{try{return{u,recs:parse(csv(await getSheet(u.name)),u)}}catch(e){return{u,err:e.message}}}));
+  else{const q=cfg.units.slice(),out=[],one=async u=>{for(let a=0;a<4;a++){try{return{u,recs:parse(csv(await getSheet(u.name)),u)}}catch(e){if(a==3)return{u,err:e.message};await new Promise(r=>setTimeout(r,700*(a+1)))}}};
+   await Promise.all(Array.from({length:5},async()=>{while(q.length)out.push(await one(q.shift()))}));res=out}
   const ok=res.filter(x=>!x.err);status={};res.forEach(x=>status[col(x.u.name)]=x.err||x.recs.length);
   if(!ok.length){dot('er','Немає доступу до таблиці');render();return}
-  base=[...ok.flatMap(x=>x.recs),...res.filter(x=>x.err).flatMap(x=>base.filter(r=>r.unit==col(x.u.name)))];RF.last=new Date();RF.ok=1;setSync();render()}
+  base=[...ok.flatMap(x=>x.recs),...res.filter(x=>x.err).flatMap(x=>base.filter(r=>r.unit==col(x.u.name)))];RF.last=new Date();RF.ok=1;setSync();render();
+  const nbad=res.filter(x=>x.err).length;if(nbad&&!tok){dot('ld','Неповні дані: '+nbad+' підрозділів не завантажено — повтор… (або увійдіть через Google)');clearTimeout(RF.rt);RF.rt=setTimeout(()=>refresh(true),8000)}}
  finally{RF.busy=0;if(RF.again){RF.again=0;refresh()}}}
 let tok=null;
 async function viaOAuth(){const h={Authorization:'Bearer '+tok},B='https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id;
@@ -513,9 +515,9 @@ function wq(fn,ok){if(WB.busy){toast('Зачекайте — триває зап
 /* ---- Google-вхід: токен, тихе оновлення ---- */
 let tc=null;
 function onTok(r){if(r&&r.access_token){tok=r.access_token;try{localStorage.setItem('pcinv.gok','1')}catch(e){}clearTimeout(RF.renew);RF.renew=setTimeout(()=>{initTC();tc&&tc.requestAccessToken({prompt:''})},Math.max(60,(+r.expires_in||3600)-120)*1000);updG();refresh(true);pqRun()}else dot('er','Вхід не вдався: '+((r&&r.error)||''))}
-function initTC(){if(tc||!window.google||!cfg.cid)return;tc=google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:SCOPE,callback:onTok,error_callback:()=>{updG()}})}
+function initTC(){if(tc||!window.google||!cfg.cid)return;tc=google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:SCOPE,callback:onTok,error_callback:()=>{updG();if(!tok){RF.noWait=1;refresh(true)}}})}
 function signIn(){if(!cfg.cid){alert('Вкажіть OAuth Client ID');return}if(!window.google){alert('Бібліотеку Google не завантажено (немає інтернету?)');return}initTC();tc.requestAccessToken()}
-function silentAuth(){let n=0;const t=setInterval(()=>{if(tok||++n>10){clearInterval(t);return}if(window.google&&cfg.cid&&localStorage.getItem('pcinv.gok')){clearInterval(t);initTC();tc.requestAccessToken({prompt:''})}},700)}
+function silentAuth(){let n=0;const t=setInterval(()=>{if(tok||++n>10){clearInterval(t);if(!tok){RF.noWait=1;refresh(true)}return}if(window.google&&cfg.cid&&localStorage.getItem('pcinv.gok')){clearInterval(t);initTC();tc.requestAccessToken({prompt:''})}},700)}
 setInterval(()=>{if(PQ.length&&!PQ.running)pqRun()},4000);
 addEventListener('online',()=>{if(me){pqRun();refresh(true)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&me)refresh()});
@@ -523,7 +525,7 @@ function gCard(){return`<div class="card"><h2>Google-таблиця</h2><p>Ре�
 <p class="mu">Правки, нові й видалені ПК записуються у відповідний аркуш; зміни з таблиці підтягуються автоматично (за інтервалом і при поверненні на вкладку). Для запису потрібен вхід через Google з правом редагування таблиці.</p><button class="btn pr" onclick="signIn()">🔑 Увійти / оновити доступ</button></div>`}
 /* ---- GitHub: збереження налаштувань у репозиторій ---- */
 const GH={sha:null,last:'',timer:0,busy:0,mute:0,stat:{k:'',t:''}};
-const SYNC_ALL=['units','groupOrder','cities','tabcfg','intro','introSpeed','introCount','introColor','every','id','cid','sheetWrite','autoStruct'],SK=()=>SYNC_ALL.filter(k=>cfg.autoStruct===false||(k!='units'&&k!='groupOrder'));
+const SYNC_ALL=['units','groupOrder','struct','cities','tabcfg','intro','introSpeed','introCount','introColor','every','id','cid','sheetWrite','autoStruct'],SK=()=>SYNC_ALL;
 const ghTok=()=>{try{return localStorage.getItem('pcinv.ghtok')||''}catch(e){return''}},ghDirty=()=>{try{return localStorage.getItem('pcinv.ghd')=='1'}catch(e){return false}},setDirty=b=>{try{b?localStorage.setItem('pcinv.ghd','1'):localStorage.removeItem('pcinv.ghd')}catch(e){}};
 const pick=(c,l,u)=>({v:1,users:Array.isArray(u)?u:undefined,cfg:Object.fromEntries(SK().filter(k=>c&&c[k]!==undefined).map(k=>[k,c[k]])),lay:{tabs:(l&&l.tabs)||{},custom:(l&&l.custom)||[],presets:(l&&l.presets)||{},v:(l&&l.v)||2}});
 const pl=(c,l,u)=>{const p=pick(c,l,u);return JSON.stringify([SK().map(k=>p.cfg[k]===undefined?null:p.cfg[k]),p.lay.tabs,p.lay.custom,p.lay.presets,p.users||null])},pjson=()=>pl(cfg,lay,users);
