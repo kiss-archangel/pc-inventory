@@ -114,7 +114,7 @@ function step(dt){if(!ready)return;
  for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.6-i*.12)/.8));ac[i].set(pp[i][0],pp[i][1],a);cp[i]=a}
  const els=pinsEl.children,sx=[];
  for(let i=0;i<els.length;i++){const b=els[i],p=pins[i];if(!p||!pp[i])continue;const v=new T.Vector3(pp[i][0],0,pp[i][1]).project(camera),x=(v.x+1)/2*W,y=(1-v.y)/2*H,
-   al=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;b.style.transform=`translate(${x}px,${y}px)`;b.style.scale=String(.7+.3*(cp[i]||0));b.style.opacity=al;b.style.pointerEvents=al>.4?'auto':'none';
+   al=(u<.55&&v.z<1)?clamp(1-u*2)*(cp[i]||0):0;b.style.transform=`translate(${x}px,${y}px) translateY(-50%)`;b.style.scale=String(.7+.3*(cp[i]||0));b.style.opacity=al;b.style.pointerEvents=al>.4?'auto':'none';
    const hid=sx.some(s=>Math.abs(s[0]-x)<92&&Math.abs(s[1]-y)<24);const hl=hid&&p.name!==S.focus;b.lastChild.style.opacity=hl?0:1;b.lastChild.style.pointerEvents=hl?'none':'';b.style.width=hl?'14px':'';if(al>.3&&!hid)sx.push([x,y])}
  renderer.render(scene,camera)}
 function loop(t){raf=0;if(!shown||document.hidden)return;const dt=Math.min(.05,((t-last)||16)/1000);last=t;step(dt);raf=requestAnimationFrame(loop)}

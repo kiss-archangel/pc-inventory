@@ -171,3 +171,8 @@ em.ow,em.ol{font-style:normal;font-weight:600}
 /* клік по підрозділу на карті: збільшена зона натискання, плавний зум */
 .pin::before{content:"";position:absolute;left:-8px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%}
 .pin:hover i{box-shadow:0 0 0 7px #e8552d40}.pin i{transition:box-shadow .2s}
+
+body.ov main{pointer-events:none}
+body.ov .modsec{pointer-events:auto}
+
+.pin{transform-origin:4px 50%}
