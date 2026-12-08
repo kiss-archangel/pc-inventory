@@ -34,6 +34,10 @@ const ckey=s=>{s=col(s).toLowerCase();let m=s.match(/(\d+)\s*[-\s]*(дпрч|д�
 function matchTitle(name,titles,used){const a=nk(name),ak=tkey(name),ck=ckey(name),free=t=>!used.has(t);
  let t=titles.find(x=>free(x)&&nk(x)==a);if(!t&&ck)t=titles.find(x=>free(x)&&ckey(x)==ck);if(!t)t=titles.find(x=>free(x)&&ak.length>2&&tkey(x)==ak);
  if(!t)t=titles.find(x=>free(x)&&Math.min(ak.length,tkey(x).length)>2&&(tkey(x).startsWith(ak)||ak.startsWith(tkey(x))));return t}
+/* старі/перейменовані назви підрозділів → фактичні назви аркушів (група зберігається); підрозділи без аркуша прибираються */
+function reconcileUnits(titles){const used=new Set();cfg.units.forEach(u=>{const t=titles.find(x=>col(x)==col(u.name));if(t)used.add(t)});let ch=false;
+ cfg.units.forEach(u=>{if(titles.some(x=>col(x)==col(u.name)))return;const f=matchTitle(u.name,titles,used);if(f){used.add(f);u.name=f;ch=true}});
+ const n=cfg.units.filter(u=>titles.some(x=>col(x)==col(u.name)));if(n.length!==cfg.units.length){cfg.units=n;ch=true}if(ch)normUnits()}
 function deriveStruct(j){const gz=j['Загальна'];if(!gz)return false;const titles=Object.keys(j).filter(t=>t!='Загальна'),hi=gz.findIndex(r=>r.some(c=>col(c).toLowerCase()==='підрозділ'));if(hi<0)return false;
  const H=gz[hi].map(c=>col(c).toLowerCase()),gi=H.indexOf('загін'),ui=H.indexOf('підрозділ'),ti=H.findIndex(x=>x.startsWith('загальна к')),
  li=H.findIndex(x=>x.startsWith('заг. к-сть пк linux')&&!x.includes('%')),wi=H.findIndex(x=>x.startsWith('заг. к-сть пк windows')&&!x.includes('%')),num=x=>parseInt(String(x||'').replace(/\D/g,''))||0;
@@ -48,12 +52,12 @@ async function refresh(force){if(RF.busy){RF.again=1;return}RF.busy=1;if(src=='f
  try{if(!RF.ok)dot('ld','Завантаження…');window._oa=!!tok;let res;
   if(tok||cfg.api){let j;try{j=tok?await viaOAuth():await(await fetch(cfg.api)).json()}catch(e){dot('er',e instanceof TypeError?'Немає зв’язку — показано останні дані':e.message);updG();if(!base.length)render();return}
    const fp=hh(JSON.stringify(j));if(!force&&fp===RF.fp&&base.length){RF.last=new Date();setSync();return}
-   if(cfg.autoStruct!==false)deriveStruct(j);else Object.keys(j).forEach(n=>{if(!cfg.units.some(x=>col(x.name)==col(n))&&hasHdr(j[n]))cfg.units.push({name:n,group:'Інше'})});
+   if(cfg.autoStruct!==false)deriveStruct(j);else{reconcileUnits(Object.keys(j).filter(n=>hasHdr(j[n])));Object.keys(j).forEach(n=>{if(!cfg.units.some(x=>col(x.name)==col(n))&&hasHdr(j[n]))cfg.units.push({name:n,group:'Інше'})})}
    const titles=Object.keys(j);res=cfg.units.map(u=>{const n=titles.find(t=>col(t)==col(u.name));return n?{u,recs:parse(j[n],u,tok?n:'')}:null}).filter(Boolean);RF.fp=fp}
   else res=await Promise.all(cfg.units.map(async u=>{try{return{u,recs:parse(csv(await getSheet(u.name)),u)}}catch(e){return{u,err:e.message}}}));
   const ok=res.filter(x=>!x.err);status={};res.forEach(x=>status[col(x.u.name)]=x.err||x.recs.length);
   if(!ok.length){dot('er','Немає доступу до таблиці');render();return}
-  base=ok.flatMap(x=>x.recs);RF.last=new Date();RF.ok=1;setSync();render()}
+  base=[...ok.flatMap(x=>x.recs),...res.filter(x=>x.err).flatMap(x=>base.filter(r=>r.unit==col(x.u.name)))];RF.last=new Date();RF.ok=1;setSync();render()}
  finally{RF.busy=0;if(RF.again){RF.again=0;refresh()}}}
 let tok=null;
 async function viaOAuth(){const h={Authorization:'Bearer '+tok},B='https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id;
