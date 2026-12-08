@@ -1,4 +1,4 @@
-const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v4';
+const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v5';
 const ID0=CFG0.sheetId||'';
 const GR={'ГУ':['ГУ','РЦУНС','ЦОЗ ЕК та ІТ'],
 '3 ДПРЗ':['1 ДПРЧ (м. Рівне)','2 ДПРЧ  (м. Рівне)','3 ДПРЧ   (м. Рівне)','4 ДПРЧ (с-ще. Клевань)','5 ДПРЧ    (м. Дубно)','6 ДПРЧ (с-ще. Млинів)','7 ДПРЧ   (м. Радивилів)','17 ДПРЧ   (м. Острог)','18 ДПРЧ   (м. Здолбунів)','24 ДПРЧ (с-ще. Демидівка)','25 ДПРЧ   (м. Рівне)','26 ДПРЧ (с-ще. Мізоч)','1 ДПРП   (с.Деражне)','2 ДПРП   (с. Козин)','5 ДПРП (с-ще. Квасилів)','6 ДПРП (с-ще.Острожець)','ЧСТ (3ДПРЗ)'],
@@ -54,8 +54,12 @@ async function refresh(force){if(!tok&&!cfg.api&&cfg.cid&&!RF.noWait&&localStora
    const fp=hh(JSON.stringify(j));if(!force&&fp===RF.fp&&base.length){RF.last=new Date();setSync();return}
    if(cfg.autoStruct!==false)deriveStruct(j);else{reconcileUnits(Object.keys(j).filter(n=>hasHdr(j[n])));Object.keys(j).forEach(n=>{if(!cfg.units.some(x=>col(x.name)==col(n))&&hasHdr(j[n]))cfg.units.push({name:n,group:'Інше'})})}
    const titles=Object.keys(j);res=cfg.units.map(u=>{const n=titles.find(t=>col(t)==col(u.name));return n?{u,recs:parse(j[n],u,tok?n:'')}:null}).filter(Boolean);RF.fp=fp}
-  else{const q=cfg.units.slice(),out=[],one=async u=>{for(let a=0;a<4;a++){try{return{u,recs:parse(csv(await getSheet(u.name)),u)}}catch(e){if(a==3)return{u,err:e.message};await new Promise(r=>setTimeout(r,700*(a+1)))}}};
-   await Promise.all(Array.from({length:5},async()=>{while(q.length)out.push(await one(q.shift()))}));res=out}
+  else{const q=cfg.units.slice(),out=[],one=async u=>{for(let a=0;a<5;a++){try{return{u,recs:parse(csv(await getSheet(u.name)),u)}}catch(e){if(a==4)return{u,err:e.message};await new Promise(r=>setTimeout(r,1500*(a+1)))}}};
+   await Promise.all(Array.from({length:3},async()=>{while(q.length)out.push(await one(q.shift()))}));res=out;
+   /* без входу списку аркушів немає: стару назву, що не завантажилась, зливаємо з живим дублем (та сама ДПРЧ/ДПРП), група лишається старого запису */
+   const gd=res.filter(x=>!x.err),gt=gd.map(x=>col(x.u.name)),us=new Set();let ch=false;
+   res.filter(x=>x.err).forEach(b=>{const f=matchTitle(b.u.name,gt,us);if(!f)return;us.add(f);const g=gd.find(x=>col(x.u.name)==f);if(g&&g.u!==b.u){g.u.group=b.u.group||g.u.group;cfg.units=cfg.units.filter(u=>u!==b.u);res=res.filter(x=>x!==b);ch=true}});
+   if(ch){normUnits();res=res.map(x=>x)}}
   const ok=res.filter(x=>!x.err);status={};res.forEach(x=>status[col(x.u.name)]=x.err||x.recs.length);
   if(!ok.length){dot('er','Немає доступу до таблиці');render();return}
   base=[...ok.flatMap(x=>x.recs),...res.filter(x=>x.err).flatMap(x=>base.filter(r=>r.unit==col(x.u.name)))];RF.last=new Date();RF.ok=1;setSync();render();
