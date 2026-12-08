@@ -213,6 +213,8 @@ function step(dt){if(!ready)return;
  const pins=S.data.pins,pp=S.pp||[],ac=dotsM.uniforms.uC.value,cp=[];
  for(let i=0;i<Math.min(NC,pp.length);i++){const a=eo(clamp((S.t-.5-i*.08)/.7));ac[i].set(pp[i][0],pp[i][1],a*(pins[i]?.hq?.4:.2));cp[i]=a}
 
+ S.pSt=S.pSt||{};
+ const pLerp=1-Math.exp(-dt*11);
  const els=pinsEl.children,boxes=[],dotBoxes=[];
  // Порядок пріоритету: вибрані -> ГУ -> з проблемами -> інші
  const order=[];
@@ -237,6 +239,7 @@ function step(dt){if(!ready)return;
 
  for(let k=0;k<order.length;k++){
   const i=order[k].i,b=els[i],p=pins[i],pr=proj[i];
+  const st=S.pSt[p.name]||(S.pSt[p.name]={lx:12,ly:-12,slot:0,init:false});
   const baseAl=(u<.55&&pr.z<1)?clamp(1-u*2)*(cp[i]||0):0;
   b.style.transform=`translate(${pr.x.toFixed(1)}px,${pr.y.toFixed(1)}px)`;
   b.style.opacity=baseAl;
@@ -248,37 +251,40 @@ function step(dt){if(!ready)return;
   const isPriority=p.sel||p.hq||p.name===S.focus;
   const cw=card.offsetWidth||96,ch=card.offsetHeight||24;
 
-  // Шукаємо вільний слот для картки підпису без накладання на вже розміщені картки та сусідні точки
-  let chosen=null;
-  for(let s=0;s<OFFSETS.length;s++){
+  // Перевіряємо слот із гістерезисом (спочатку тестуємо попередній слот, щоб плашки не стрибали туди-сюди)
+  const evalSlot=(s,margin)=>{
    const[ox,oy,leftAlign,centerAlign]=OFFSETS[s];
    const lx=centerAlign?-cw/2:(leftAlign?ox-cw:ox);
    const ly=oy-ch/2;
-   const x0=pr.x+lx-3,y0=pr.y+ly-2,x1=x0+cw+6,y1=y0+ch+4;
-   if(x0<padL||x1>padR||y0<padT||y1>padB)continue;
-   const hitBox=boxes.some(r=>x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1]);
-   if(hitBox)continue;
-   const hitDot=dotBoxes.some(d=>d[4]!==i&&x0<d[2]&&x1>d[0]&&y0<d[3]&&y1>d[1]);
-   if(hitDot&&s<10)continue;
-   chosen={lx,ly,x0,y0,x1,y1,ox,oy,leftAlign,centerAlign};
-   break;
+   const x0=pr.x+lx-margin,y0=pr.y+ly-margin,x1=x0+cw+margin*2,y1=y0+ch+margin*2;
+   if(x0<padL||x1>padR||y0<padT||y1>padB)return null;
+   if(boxes.some(r=>x0<r[2]&&x1>r[0]&&y0<r[3]&&y1>r[1]))return null;
+   if(s<10&&dotBoxes.some(d=>d[4]!==i&&x0<d[2]&&x1>d[0]&&y0<d[3]&&y1>d[1]))return null;
+   return{s,lx,ly,x0:pr.x+lx-3,y0:pr.y+ly-2,x1:pr.x+lx+cw+3,y1:pr.y+ly+ch+2,ox,oy,leftAlign,centerAlign};
+  };
+
+  let chosen=st.init?evalSlot(st.slot,0):null;
+  if(!chosen){
+   for(let s=0;s<OFFSETS.length;s++){
+    chosen=evalSlot(s,3);
+    if(chosen)break;
+   }
   }
 
   if(!chosen&&isPriority){
-   // Для вибраного підрозділу або ГУ гарантовано показуємо плашку навіть на тісній ділянці
    const lx=12,ly=-ch/2;
-   chosen={lx,ly,x0:pr.x+lx-3,y0:pr.y+ly-2,x1:pr.x+lx+cw+3,y1:pr.y+ly+ch+2,ox:12,oy:0,leftAlign:false,centerAlign:false};
+   chosen={s:0,lx,ly,x0:pr.x+lx-3,y0:pr.y+ly-2,x1:pr.x+lx+cw+3,y1:pr.y+ly+ch+2,ox:12,oy:0,leftAlign:false,centerAlign:false};
   }
 
   if(chosen&&(!farMode||isPriority||k<14)){
    b.classList.remove('dot-only');
-   card.style.transform=`translate(${chosen.lx.toFixed(1)}px,${chosen.ly.toFixed(1)}px)`;
+   st.slot=chosen.s;
+   if(!st.init){st.lx=chosen.lx;st.ly=chosen.ly;st.init=true}
+   else{st.lx+=(chosen.lx-st.lx)*pLerp;st.ly+=(chosen.ly-st.ly)*pLerp}
+   card.style.transform=`translate(${st.lx.toFixed(1)}px,${st.ly.toFixed(1)}px)`;
    if(baseAl>.3)boxes.push([chosen.x0,chosen.y0,chosen.x1,chosen.y1]);
-   // Малюємо тонку лінію-виноску, якщо підпис зміщено від точки
-   const tx=chosen.centerAlign?0:(chosen.leftAlign?chosen.ox:chosen.ox);
-   const ty=chosen.oy;
-   const dist=Math.hypot(tx,ty);
-   if(lead&&dist>15){
+   const tx=chosen.centerAlign?0:chosen.ox,ty=chosen.oy,dist=Math.hypot(st.lx,st.ly+ch/2);
+   if(lead&&dist>16){
     lead.setAttribute('x1','0');lead.setAttribute('y1','0');
     lead.setAttribute('x2',tx.toFixed(1));lead.setAttribute('y2',ty.toFixed(1));
     lead.parentElement.style.opacity='1';
@@ -286,7 +292,6 @@ function step(dt){if(!ready)return;
     lead.parentElement.style.opacity='0';
    }
   }else{
-   // На далекому масштабі або при надщільній забудові залишаємо компактний інтерактивний маркер
    b.classList.add('dot-only');
    if(lead)lead.parentElement.style.opacity='0';
   }

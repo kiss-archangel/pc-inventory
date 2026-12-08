@@ -40,10 +40,7 @@ dialog::backdrop{background:#1c1c2038;backdrop-filter:blur(6px)}
 #stage{position:fixed;inset:0;z-index:0;opacity:0;transition:opacity 1s ease;pointer-events:none}
 #stage.on{opacity:1}#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pins{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.pin{position:absolute;left:0;top:0;display:flex;align-items:center;gap:7px;border:0;background:none;padding:0;cursor:pointer;pointer-events:none;will-change:transform;transition:opacity .3s}
-.pin i{width:7px;height:7px;border-radius:50%;background:var(--ac);box-shadow:0 0 0 4px #e8552d26;flex:none;margin-left:-3px}
-.pin span{background:#fff;border-radius:999px;padding:3px 10px;font:500 11.5px Inter,system-ui,sans-serif;color:var(--t);box-shadow:0 2px 12px #00000024;white-space:nowrap;transition:opacity .25s}
-.pin b{font-weight:600}
+
 .tip{position:absolute;left:0;top:0;opacity:0;background:var(--ink);color:#fff;font:500 12px Inter,system-ui,sans-serif;padding:6px 11px;border-radius:10px;pointer-events:none;transition:opacity .15s;white-space:nowrap;z-index:3}
 main{position:relative;z-index:1}
 body.ov main{max-width:none;margin:0;padding:0}
@@ -170,22 +167,22 @@ body.ov main{pointer-events:none}
 body.ov .modsec{pointer-events:auto}
 
 /* Точка-якір рівно на географічних координатах */
-.pin{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;display:block;border:0;background:none;padding:0;cursor:pointer;pointer-events:none;will-change:transform;z-index:2;transition:opacity .25s ease}
+.pin{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;display:block;border:0;background:none;padding:0;cursor:pointer;pointer-events:none;will-change:transform;z-index:2}
 .pin::before{content:"";position:absolute;left:0;top:0;width:24px;height:24px;transform:translate(-50%,-50%);border-radius:50%}
 
 /* Маркер на точці */
-.pin .p-dot{position:absolute;left:0;top:0;width:8px;height:8px;transform:translate(-50%,-50%);border-radius:50%;background:var(--ac);box-shadow:0 0 0 2.5px #fff,0 2px 6px #00000033;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background .2s}
+.pin .p-dot{position:absolute;left:0;top:0;width:8px;height:8px;transform:translate(-50%,-50%);border-radius:50%;background:var(--ac);box-shadow:0 0 0 2.5px #fff,0 2px 6px #00000033;transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s ease,background .2s}
 .pin.st-ok .p-dot{background:#22a866}
 .pin.st-warn .p-dot{background:#e58b22}
 .pin.st-bad .p-dot{background:#dc3f2b}
 .pin.st-none .p-dot{background:#8a8a93}
 
 /* Лінія-виноска при автоматичному розведенні підписів */
-.pin .p-lead{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;opacity:0;transition:opacity .2s}
+.pin .p-lead{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;opacity:0;transition:opacity .25s ease}
 .pin .p-lead line{stroke:#17171a44;stroke-width:1.15;stroke-dasharray:2 2}
 
-/* Компактна GIS-картка підпису */
-.pin .p-card{position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:6px;background:#fffffff0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #00000012;border-radius:10px;padding:4px 8px 4px 7px;box-shadow:0 3px 12px -2px #0000001f,0 1px 2px #0000000d;white-space:nowrap;transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,color .2s,box-shadow .2s,border-color .2s}
+/* Компактна GIS-картка підпису (без CSS transition на transform, бо позиція плавно інтерполюється в JS) */
+.pin .p-card{position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:6px;background:#fffffff2;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #00000014;border-radius:10px;padding:4px 8px 4px 7px;box-shadow:0 3px 12px -2px #0000001f,0 1px 2px #0000000d;white-space:nowrap;will-change:transform,opacity;transition:opacity .25s ease,background .2s ease,color .2s ease,box-shadow .2s ease,border-color .2s ease}
 
 /* Кольоровий статус-індикатор біля назви */
 .pin .p-ind{width:6px;height:6px;border-radius:50%;flex:none;background:#8a8a93}
@@ -193,24 +190,24 @@ body.ov .modsec{pointer-events:auto}
 .pin.st-warn .p-ind{background:#e58b22;box-shadow:0 0 0 2px #e58b2229}
 .pin.st-bad .p-ind{background:#dc3f2b;box-shadow:0 0 0 2px #dc3f2b29}
 
-/* Назва підрозділу */
-.pin .p-name{font:500 12.5px/1.15 Inter,system-ui,sans-serif;color:#1c1c20;letter-spacing:-.01em}
+/* Назва підрозділу — чистий прозорий текст без білої підкладки */
+.pin .p-name{background:transparent!important;padding:0!important;border-radius:0!important;box-shadow:none!important;font:500 12.5px/1.15 Inter,system-ui,sans-serif;color:#1c1c20;letter-spacing:-.01em;transition:color .2s ease}
 
 /* Окремий кольоровий бейдж відсотка */
-.pin .p-val{font:600 11.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:6px;background:#f2f2f5;color:#55555d}
-.pin.st-ok .p-val{background:#22a86617;color:#17824d}
-.pin.st-warn .p-val{background:#f096281c;color:#b8620c}
-.pin.st-bad .p-val{background:#e8552d1a;color:#c4331d}
+.pin .p-val{font:600 11.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:2.5px 6px;border-radius:6px;background:#f2f2f5;color:#55555d;transition:background .2s ease,color .2s ease}
+.pin.st-ok .p-val{background:#22a8661a;color:#157a47}
+.pin.st-warn .p-val{background:#f0962820;color:#b35c07}
+.pin.st-bad .p-val{background:#e8552d1f;color:#c23019}
 
 /* Виділення ГУ (Головного управління) та вибраного підрозділу */
 .pin.hq{z-index:6}
 .pin.hq .p-dot{width:10px;height:10px;background:#17171a;box-shadow:0 0 0 2.5px #fff,0 0 0 5px #17171a26}
 .pin.hq .p-card{background:#1c1c21f5;border-color:#ffffff24;box-shadow:0 6px 20px -4px #17171a4d}
 .pin.hq .p-name{color:#fff;font-weight:600}
-.pin.hq .p-val{background:#ffffff1a;color:#ffd0c2}
-.pin.hq.st-ok .p-val{background:#35c47c2b;color:#7ef2b6}
-.pin.hq.st-warn .p-val{background:#f0a23b30;color:#ffd08a}
-.pin.hq.st-bad .p-val{background:#e8552d3b;color:#ff9e85}
+.pin.hq .p-val{background:#ffffff1f;color:#ffd0c2}
+.pin.hq.st-ok .p-val{background:#35c47c30;color:#82f5ba}
+.pin.hq.st-warn .p-val{background:#f0a23b36;color:#ffd58f}
+.pin.hq.st-bad .p-val{background:#e8552d40;color:#ffa38a}
 
 .pin.sel{z-index:12!important}
 .pin.sel .p-dot{width:11px;height:11px;background:var(--ac);box-shadow:0 0 0 3px #fff,0 0 0 7px #e8552d44}
@@ -220,10 +217,10 @@ body.ov .modsec{pointer-events:auto}
 
 /* Ефект наведення */
 .pin:hover{z-index:25!important;opacity:1!important}
-.pin:hover .p-dot{transform:translate(-50%,-50%) scale(1.35);box-shadow:0 0 0 3px #fff,0 0 0 7px #e8552d38}
+.pin:hover .p-dot{transform:translate(-50%,-50%) scale(1.32);box-shadow:0 0 0 3px #fff,0 0 0 7px #e8552d38}
 .pin:hover .p-card{background:#17171a;border-color:#17171a;box-shadow:0 12px 28px -6px #00000047}
 .pin:hover .p-name{color:#fff}
-.pin:hover .p-val{background:#ffffff24;color:#fff}
+.pin:hover .p-val{background:#ffffff26;color:#fff}
 .pin:hover .p-lead{opacity:1!important}
 .pin:hover .p-lead line{stroke:#17171a99}
 
@@ -231,15 +228,15 @@ body.ov .modsec{pointer-events:auto}
 .pins.lod-far .pin:not(.hq):not(.sel):not(:hover) .p-val{display:none}
 .pins.lod-far .pin:not(.hq):not(.sel):not(:hover) .p-card{padding:3px 7px;border-radius:8px}
 .pins.lod-far .pin:not(.hq):not(.sel):not(:hover) .p-name{font-size:11.5px}
-.pin.dot-only:not(:hover) .p-card{opacity:0;pointer-events:none;transform:translate(8px,-50%) scale(.9)!important}
-.pin.dot-only:hover .p-card{opacity:1;pointer-events:auto;transform:translate(12px,-50%) scale(1)!important}
+.pin.dot-only:not(:hover) .p-card{opacity:0!important;pointer-events:none!important}
+.pin.dot-only:hover .p-card{opacity:1!important;pointer-events:auto!important;transform:translate(12px,-50%)!important}
 
 .pins.lod-close .pin .p-card{padding:5px 10px 5px 8px;border-radius:11px}
 .pins.lod-close .pin .p-name{font-size:13px}
 .pins.lod-close .pin .p-val{font-size:12px;padding:2.5px 7px}
 
 @media(max-width:700px){
- .pin .p-card{padding:3px 6px 3px 6px;border-radius:8px;gap:4px}
+ .pin .p-card{padding:3px 6px;border-radius:8px;gap:4px}
  .pin .p-name{font-size:11.5px}
  .pin .p-val{font-size:10.5px;padding:1.5px 5px}
 }
