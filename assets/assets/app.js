@@ -1,4 +1,4 @@
-const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v5';
+const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v9';
 const ID0=CFG0.sheetId||'';
 const GR={'ГУ':['ГУ','РЦУНС','ЦОЗ ЕК та ІТ'],
 '3 ДПРЗ':['1 ДПРЧ (м. Рівне)','2 ДПРЧ  (м. Рівне)','3 ДПРЧ   (м. Рівне)','4 ДПРЧ (с-ще. Клевань)','5 ДПРЧ    (м. Дубно)','6 ДПРЧ (с-ще. Млинів)','7 ДПРЧ   (м. Радивилів)','17 ДПРЧ   (м. Острог)','18 ДПРЧ   (м. Здолбунів)','24 ДПРЧ (с-ще. Демидівка)','25 ДПРЧ   (м. Рівне)','26 ДПРЧ (с-ще. Мізоч)','1 ДПРП   (с.Деражне)','2 ДПРП   (с. Козин)','5 ДПРП (с-ще. Квасилів)','6 ДПРП (с-ще.Острожець)','ЧСТ (3ДПРЗ)'],
@@ -35,8 +35,9 @@ function matchTitle(name,titles,used){const a=nk(name),ak=tkey(name),ck=ckey(nam
  let t=titles.find(x=>free(x)&&nk(x)==a);if(!t&&ck)t=titles.find(x=>free(x)&&ckey(x)==ck);if(!t)t=titles.find(x=>free(x)&&ak.length>2&&tkey(x)==ak);
  if(!t)t=titles.find(x=>free(x)&&Math.min(ak.length,tkey(x).length)>2&&(tkey(x).startsWith(ak)||ak.startsWith(tkey(x))));return t}
 /* старі/перейменовані назви підрозділів → фактичні назви аркушів (група зберігається); підрозділи без аркуша прибираються */
-function reconcileUnits(titles){const used=new Set();cfg.units.forEach(u=>{const t=titles.find(x=>col(x)==col(u.name));if(t)used.add(t)});let ch=false;
- cfg.units.forEach(u=>{if(titles.some(x=>col(x)==col(u.name)))return;const f=matchTitle(u.name,titles,used);if(f){used.add(f);u.name=f;ch=true}});
+function reconcileUnits(titles){let ch=false;
+ cfg.units.filter(u=>!titles.some(x=>col(x)==col(u.name))).forEach(u=>{const f=matchTitle(u.name,titles,new Set());if(!f)return;const v=cfg.units.find(x=>x!==u&&col(x.name)==col(f));
+  if(v){if(!v.group||v.group=='Інше')v.group=u.group}else u.name=f;ch=true});
  const n=cfg.units.filter(u=>titles.some(x=>col(x)==col(u.name)));if(n.length!==cfg.units.length){cfg.units=n;ch=true}if(ch)normUnits()}
 function deriveStruct(j){const gz=j['Загальна'];if(!gz)return false;const titles=Object.keys(j).filter(t=>t!='Загальна'),hi=gz.findIndex(r=>r.some(c=>col(c).toLowerCase()==='підрозділ'));if(hi<0)return false;
  const H=gz[hi].map(c=>col(c).toLowerCase()),gi=H.indexOf('загін'),ui=H.indexOf('підрозділ'),ti=H.findIndex(x=>x.startsWith('загальна к')),
@@ -48,7 +49,7 @@ function deriveStruct(j){const gz=j['Загальна'];if(!gz)return false;cons
  const go=[...new Set(units.map(u=>u.group))],before=JSON.stringify([cfg.units,cfg.groupOrder,cfg.struct]);
  cfg.units=units;cfg.groupOrder=go;cfg.struct=entries;if(JSON.stringify([cfg.units,cfg.groupOrder,cfg.struct])!==before)sv('cfg',cfg);return true}
 const hasHdr=rows=>(rows||[]).some(r=>r.some(c=>col(c).toLowerCase().includes('модель пк')));
-async function refresh(force){if(!tok&&!cfg.api&&cfg.cid&&!RF.noWait&&localStorage.getItem('pcinv.gok')){if(!RF.ok)dot('ld','Вхід через Google…');return}if(RF.busy){RF.again=1;return}RF.busy=1;if(src=='file')src='sheet';
+async function refresh(force){if(!tok&&RF.snap&&!cfg.api){dot('ok','Дані зі знімка GitHub'+(RF.snapT?' від '+RF.snapT.toLocaleString('uk',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'')+' · свіжі — після входу в Google');return}if(!tok&&!cfg.api&&cfg.cid&&!RF.noWait&&localStorage.getItem('pcinv.gok')){if(!RF.ok)dot('ld','Вхід через Google…');return}if(RF.busy){RF.again=1;return}RF.busy=1;if(src=='file')src='sheet';
  try{if(!RF.ok)dot('ld','Завантаження…');window._oa=!!tok;let res;
   if(tok||cfg.api){let j;try{j=tok?await viaOAuth():await(await fetch(cfg.api)).json()}catch(e){dot('er',e instanceof TypeError?'Немає зв’язку — показано останні дані':e.message);updG();if(!base.length)render();return}
    const fp=hh(JSON.stringify(j));if(!force&&fp===RF.fp&&base.length){RF.last=new Date();setSync();return}
@@ -63,16 +64,17 @@ async function refresh(force){if(!tok&&!cfg.api&&cfg.cid&&!RF.noWait&&localStora
   const ok=res.filter(x=>!x.err);status={};res.forEach(x=>status[col(x.u.name)]=x.err||x.recs.length);
   if(!ok.length){dot('er','Немає доступу до таблиці');render();return}
   base=[...ok.flatMap(x=>x.recs),...res.filter(x=>x.err).flatMap(x=>base.filter(r=>r.unit==col(x.u.name)))];RF.last=new Date();RF.ok=1;setSync();render();
-  const nbad=res.filter(x=>x.err).length;if(nbad&&!tok){dot('ld','Неповні дані: '+nbad+' підрозділів не завантажено — повтор… (або увійдіть через Google)');clearTimeout(RF.rt);RF.rt=setTimeout(()=>refresh(true),8000)}}
+  const nbad=res.filter(x=>x.err).length;if(nbad&&!tok){dot('ld','Неповні дані: '+nbad+' підрозділів не завантажено — повтор… (або увійдіть через Google)');RF.rtn=(RF.rtn||0)+1;clearTimeout(RF.rt);if(RF.rtn<=3)RF.rt=setTimeout(()=>refresh(true),12000)}if(!nbad)RF.rtn=0;
+  if(tok&&!nbad)setTimeout(snapPush,2500)}
  finally{RF.busy=0;if(RF.again){RF.again=0;refresh()}}}
-let tok=null;
+let tok=(()=>{try{const o=JSON.parse(sessionStorage.getItem('pcinv.tok')||'null');return o&&o.e>Date.now()+60000?o.t:null}catch(e){return null}})();
 async function viaOAuth(){const h={Authorization:'Bearer '+tok},B='https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id;
-const chk=async r=>{if(r.status==401){tok=null;throw new Error('Сесія Google закінчилась — увійдіть знову')}if(!r.ok)throw new Error('Sheets API '+r.status+(r.status==403?' (немає доступу до таблиці або не ввімкнено Google Sheets API)':''));return r.json()};
+const chk=async r=>{if(r.status==401){tok=null;try{sessionStorage.removeItem('pcinv.tok')}catch(e){}throw new Error('Сесія Google закінчилась — увійдіть знову')}if(!r.ok)throw new Error('Sheets API '+r.status+(r.status==403?' (немає доступу до таблиці або не ввімкнено Google Sheets API)':''));return r.json()};
 const meta=(await chk(await fetch(B+'?fields=sheets.properties(sheetId,title)',{headers:h}))).sheets,names=meta.map(x=>x.properties.title),o={};meta.forEach(x=>GIDS[x.properties.title]=x.properties.sheetId);
 for(let i=0;i<names.length;i+=12){const ch=names.slice(i,i+12),q=ch.map(n=>'ranges='+encodeURIComponent("'"+n.replace(/'/g,"''")+"'")).join('&');
 const j=await chk(await fetch(B+'/values:batchGet?'+q,{headers:h}));j.valueRanges.forEach((v,k)=>o[ch[k]]=v.values||[])}return o}
 function dot(c,t){$('#dot').className='dot '+c;$('#stt').textContent=t}
-function auto(){clearInterval(timer);if(cfg.every>0)timer=setInterval(()=>{if(src=='sheet'&&!window._sw&&!document.hidden)refresh()},cfg.every*1000)}
+function auto(){clearInterval(timer);if(cfg.every>0)timer=setInterval(()=>{if(src=='sheet'&&!window._sw&&!document.hidden&&(tok||cfg.api))refresh()},cfg.every*1000)}
 function importFile0(f){const rd=new FileReader();rd.onload=e=>{const wb=XLSX.read(e.target.result,{type:'array'});let all=[];
 wb.SheetNames.forEach(n=>{let u=cfg.units.find(x=>col(x.name)==col(n));if(!u){u={name:n,group:'Інше'}}
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});const rc=parse(rows,u);if(rc.length){all.push(...rc);if(!cfg.units.includes(u))cfg.units.push(u)}});
@@ -467,7 +469,7 @@ const locate=(arr,op)=>{const c=arr.filter(r=>r._row>=0&&r.unit==op.unit&&idMatc
  const f=arr.find(r=>r._row===op.row&&r.unit==op.unit&&IDF.filter(k=>!(op.ch&&k in op.ch)&&nv(r[k])===nv(op.snap[k])).length>=Math.min(3,IDF.filter(k=>!(op.ch&&k in op.ch)&&nv(op.snap[k])).length));return f||null};
 const canQueue=()=>cfg.sheetWrite!==false&&(!!tok||!!localStorage.getItem('pcinv.gok'));
 async function sh(method,path,body){let r;try{r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id+path,{method,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}catch(e){throw new SE('Немає зв’язку з Google','net')}
- if(r.status==401){tok=null;window._oa=false;updG();throw new SE('Сесія Google закінчилась — увійдіть знову','auth')}
+ if(r.status==401){tok=null;try{sessionStorage.removeItem('pcinv.tok')}catch(e){}window._oa=false;updG();throw new SE('Сесія Google закінчилась — увійдіть знову','auth')}
  if(r.status==403)throw new SE('Немає права запису в таблицю (403)','perm');
  if(r.status==429||r.status>=500)throw new SE('Google тимчасово недоступний ('+r.status+')','net');
  if(!r.ok)throw new SE('Sheets API '+r.status,'fatal');return r.json()}
@@ -518,7 +520,7 @@ function wq(fn,ok){if(WB.busy){toast('Зачекайте — триває зап
  return fn().then(()=>refresh(true)).then(()=>toast(ok||'Збережено в Google-таблицю ✓')).catch(e=>{toast('Не записано: '+e.message,6000);return refresh(true)}).finally(()=>{WB.busy=0})}
 /* ---- Google-вхід: токен, тихе оновлення ---- */
 let tc=null;
-function onTok(r){if(r&&r.access_token){tok=r.access_token;try{localStorage.setItem('pcinv.gok','1')}catch(e){}clearTimeout(RF.renew);RF.renew=setTimeout(()=>{initTC();tc&&tc.requestAccessToken({prompt:''})},Math.max(60,(+r.expires_in||3600)-120)*1000);updG();refresh(true);pqRun()}else dot('er','Вхід не вдався: '+((r&&r.error)||''))}
+function onTok(r){if(r&&r.access_token){tok=r.access_token;try{sessionStorage.setItem('pcinv.tok',JSON.stringify({t:tok,e:Date.now()+(+r.expires_in||3600)*1000}))}catch(e){}try{localStorage.setItem('pcinv.gok','1')}catch(e){}clearTimeout(RF.renew);RF.renew=setTimeout(()=>{initTC();tc&&tc.requestAccessToken({prompt:''})},Math.max(60,(+r.expires_in||3600)-120)*1000);updG();refresh(true);pqRun()}else dot('er','Вхід не вдався: '+((r&&r.error)||''))}
 function initTC(){if(tc||!window.google||!cfg.cid)return;tc=google.accounts.oauth2.initTokenClient({client_id:cfg.cid,scope:SCOPE,callback:onTok,error_callback:()=>{updG();if(!tok){RF.noWait=1;refresh(true)}}})}
 function signIn(){if(!cfg.cid){alert('Вкажіть OAuth Client ID');return}if(!window.google){alert('Бібліотеку Google не завантажено (немає інтернету?)');return}initTC();tc.requestAccessToken()}
 function silentAuth(){let n=0;const t=setInterval(()=>{if(tok||++n>10){clearInterval(t);if(!tok){RF.noWait=1;refresh(true)}return}if(window.google&&cfg.cid&&localStorage.getItem('pcinv.gok')){clearInterval(t);initTC();tc.requestAccessToken({prompt:''})}},700)}
@@ -564,9 +566,23 @@ async function ghPush(force){if(!ghTok()||GH.busy||!ghRepo().owner)return;const 
   if((r.status==409||r.status==422)&&a==0){const q=await ghGet();GH.sha=q.sha||null;continue}
   throw new Error('GitHub '+r.status+(r.status==401?' (невірний токен)':r.status==403||r.status==404?' (токен без прав на репозиторій)':''))}}
  catch(e){ghStatus('er',e.message)}finally{GH.busy=0}}
+/* ---- знімок даних у репозиторії (data.json): сайт відкривається без входу в Google ---- */
+async function snapPull(){try{const r=await fetch('data.json?_='+Date.now());if(!r.ok)return;const j=await r.json();if(!j||!Array.isArray(j.base)||!j.base.length)return;
+ base=j.base;if(Array.isArray(j.units)&&j.units.length){cfg.units=j.units;if(j.groupOrder)cfg.groupOrder=j.groupOrder;if(j.struct)cfg.struct=j.struct}
+ RF.snap=1;RF.ok=1;RF.snapT=new Date(j.t||Date.now());GH.sfp=hh(JSON.stringify(base)+JSON.stringify(cfg.units))}catch(e){}}
+async function snapPush(){if(!cfg.snap||!ghTok()||!ghRepo().owner||GH.sbusy||!tok||!base.length)return;
+ const fp=hh(JSON.stringify(base)+JSON.stringify(cfg.units));if(fp===GH.sfp)return;
+ const body=JSON.stringify({v:1,t:new Date().toISOString(),units:cfg.units,groupOrder:cfg.groupOrder,struct:cfg.struct,base});GH.sbusy=1;
+ try{const g=ghRepo(),url=`https://api.github.com/repos/${g.owner}/${g.repo}/contents/data.json`;
+  for(let a=0;a<2;a++){let sha=GH.dsha;if(!sha||a){const r=await fetch(url+'?ref='+encodeURIComponent(g.branch)+'&_='+Date.now(),{headers:ghH()});sha=r.ok?(await r.json()).sha:undefined}
+   const pay={message:'Оновлення знімка даних',content:b64e(body),branch:g.branch};if(sha)pay.sha=sha;
+   const r=await fetch(url,{method:'PUT',headers:{...ghH(),'Content-Type':'application/json'},body:JSON.stringify(pay)});
+   if(r.ok){GH.dsha=(await r.json()).content.sha;GH.sfp=fp;toast('Знімок даних збережено на GitHub');break}
+   if(!(r.status==409||r.status==422))throw new Error('GitHub '+r.status+(r.status==403||r.status==404?' (токен без прав на репозиторій)':''))}}
+ catch(e){ghStatus('er','Знімок даних: '+e.message)}finally{GH.sbusy=0}}
 function ghCard(){const g=ghRepo();return`<div class="card" style="grid-column:1/-1"><h2>Збереження налаштувань на GitHub</h2><p class="mu">Підрозділи, загони, міста, вкладки й макети записуються у файл <b>${esc(g.path)}</b> вашого репозиторію та підтягуються на всіх пристроях. Потрібен токен GitHub (fine-grained, лише цей репозиторій, дозвіл <b>Contents: Read and write</b>). Токен зберігається лише в цьому браузері й нікуди не передається, крім GitHub.</p>
 <div class="fm"><label>Репозиторій (власник/назва)<input id="ghr" value="${esc(g.owner&&g.repo?g.owner+'/'+g.repo:'')}" placeholder="ваш-логін/pc-inventory"></label><label>Гілка<input id="ghb" value="${esc(g.branch)}"></label><label>Файл<input id="ghp" value="${esc(g.path)}"></label><label>Токен<input id="ght" type="password" autocomplete="off" value="${esc(ghTok())}" placeholder="github_pat_…"></label></div>
-<div class="tools" style="margin-top:10px"><button class="btn pr" onclick="ghSave()">Перевірити й увімкнути</button><button class="btn" onclick="ghPush(true)">⇧ Зберегти зараз</button><button class="btn" onclick="ghPull(true)">⇩ Завантажити з GitHub</button><button class="btn dg" onclick="ghOff()">Вимкнути</button></div><div id="ghs" class="mu" style="margin-top:8px">${ghStat()}</div></div>`}
+<label class="ck" style="margin-top:10px"><input type="checkbox" ${cfg.snap?'checked':''} onchange="cfg.snap=this.checked;sv('cfg',cfg);if(this.checked)snapPush()"> Зберігати знімок даних ПК у <b>data.json</b> (сайт відкривається без входу в Google)</label><p class="mu">⚠ GitHub Pages публічний: файл data.json (особи, IP, MAC, інвентарні номери) зможе прочитати кожен, хто знає адресу, навіть без пароля сайту. Вмикайте, лише якщо це прийнятно, або використовуйте приватний репозиторій.</p><div class="tools" style="margin-top:10px"><button class="btn pr" onclick="ghSave()">Перевірити й увімкнути</button><button class="btn" onclick="ghPush(true)">⇧ Зберегти зараз</button><button class="btn" onclick="ghPull(true)">⇩ Завантажити з GitHub</button><button class="btn dg" onclick="ghOff()">Вимкнути</button></div><div id="ghs" class="mu" style="margin-top:8px">${ghStat()}</div></div>`}
 async function ghSave(){const rp=($('#ghr').value||'').trim().split('/');if(rp.length!=2||!rp[0]||!rp[1]){toast('Вкажіть репозиторій у форматі власник/назва');return}
  cfg.gh={owner:rp[0],repo:rp[1],branch:($('#ghb').value||'main').trim(),path:($('#ghp').value||'settings.json').trim()};const t=($('#ght').value||'').trim();try{t?localStorage.setItem('pcinv.ghtok',t):localStorage.removeItem('pcinv.ghtok')}catch(e){}
  GH.mute=1;sv('cfg',cfg);GH.mute=0;ghStatus('ld','перевірка…');
@@ -576,4 +592,4 @@ async function ghSave(){const rp=($('#ghr').value||'').trim().split('/');if(rp.l
   else{GH.last=rp2;await ghPush(true)}}catch(e){ghStatus('er',e.message)}}
 function ghOff(){try{localStorage.removeItem('pcinv.ghtok');localStorage.removeItem('pcinv.ghd')}catch(e){}clearTimeout(GH.timer);ghStatus('ok','автозбереження вимкнено');render()}
 function start(){normUnits();applyPerms();if(window.Stage&&Stage.init(document.getElementById('stage'))){document.body.classList.add('has3d');Stage.onPick=n=>{HS.c=n;render()}}const lb=document.querySelector('header button[onclick="logout()"]');lb.textContent='⎋';lb.title='Вийти ('+me.u+')';if(cfg.intro!==false&&document.body.animate){document.body.classList.add('sw-pre');render();refresh().finally(()=>swarm());setTimeout(()=>{if(!window._sw)document.body.classList.remove('sw-pre')},8000)}else{render();refresh()}auto();ghPull();setInterval(()=>{if(me&&!document.hidden)ghPull()},60000);addEventListener('focus',()=>{if(me&&Date.now()-(+RF.last||0)>15000)refresh()});silentAuth();if(PQ.length)setTimeout(pqRun,1500);}
-Promise.race([ghPull(),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).finally(()=>{if(authed()){document.body.classList.remove('lock');start()}else login(start)});
+Promise.race([Promise.all([ghPull(),snapPull()]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{}).finally(()=>{if(authed()){document.body.classList.remove('lock');start()}else login(start)});
