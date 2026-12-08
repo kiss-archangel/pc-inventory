@@ -436,7 +436,7 @@ const cities=Object.keys(by).sort((a,b)=>cr[a]-cr[b]||a.localeCompare(b,'uk')),s
 tip=r=>[H('person')?'':(r.person||r.pos),H('model')?'':r.model].filter(Boolean).join(' · ').slice(0,60)||'ПК';
 const mkp=r=>({id:r.id,os:osOf(r),bad:!!M.bad(r,fl),tip:osTxt(r)+' · '+tip(r)+(M.bad(r,fl)?' · проблемний':'')});cities.forEach(c=>pcs[c]=by[c].map(mkp));Object.keys(byU).forEach(k=>pcs['u:'+k]=byU[k].map(mkp));
 const cuk={};Object.keys(byU).forEach(k=>(cuk[ucity[k]]=cuk[ucity[k]]||[]).push(k));
-return{M,by,cities,scope,V,L0,L,fl,pcs,pins:Object.keys(byU).sort((a,b)=>(rk[a]??9999)-(rk[b]??9999)).map(k=>{const c=ucity[k],q=cityCoord(c)||fallbackPos(c),g=cuk[c],n=g.length,i=g.indexOf(k),rg=i<6?0:1,m=rg?n-6:Math.min(n,6),j=rg?i-6:i,a=n>1?j/m*2*Math.PI-Math.PI/2+rg*.52:0,r=(n>1?.075+.012*Math.min(n,6):0)+rg*.095;const uObj=cfg.units.find(u=>col(u.name)===k),isHQ=(uObj&&uObj.group==='ГУ')||k==='ГУ';return{name:'u:'+k,title:shortU(k),city:c,hq:isHQ,lat:q[0]+Math.sin(a)*r*.85,lon:q[1]+Math.cos(a)*r*1.35,label:byU[k].length?V(byU[k])+M.f:'—'}})}}
+return{M,by,cities,scope,V,L0,L,fl,pcs,pins:Object.keys(byU).sort((a,b)=>(rk[a]??9999)-(rk[b]??9999)).map(k=>{const c=ucity[k],q=cityCoord(c)||fallbackPos(c),g=cuk[c],n=g.length,i=g.indexOf(k),rg=i<6?0:1,m=rg?n-6:Math.min(n,6),j=rg?i-6:i,a=n>1?j/m*2*Math.PI-Math.PI/2+rg*.52:0,r=(n>1?.075+.012*Math.min(n,6):0)+rg*.095;const uObj=cfg.units.find(u=>col(u.name)===k),isHQ=(uObj&&uObj.group==='ГУ')||k==='ГУ',cnt=byU[k].length,val=cnt?V(byU[k]):null;const st=!cnt?'none':(M.worst=='min'?(val>=95?'ok':val>=75?'warn':'bad'):(val===0?'ok':val<=2?'warn':'bad'));return{name:'u:'+k,title:shortU(k),city:c,hq:isHQ,sel:HS.u===k,st,cnt,lat:q[0]+Math.sin(a)*r*.85,lon:q[1]+Math.cos(a)*r*1.35,label:cnt?val+M.f:'—'}})}}
 function heroHTML(d){const{M,by,cities,scope,V,L0,L,fl}=d,s=stat(scope),val=V(scope),diff=val-V(L0),um={},rk=unitRank();
 scope.forEach(r=>(um[r.unit]=um[r.unit]||[]).push(r));
 const us=Object.keys(um).sort((a,b)=>(rk[a]??9999)-(rk[b]??9999)),items=(!HS.c&&!HS.g)?groupOrder().map(g=>({l:g,r:scope.filter(r=>r.group==g)})).filter(x=>x.r.length):us.map(u=>({l:shortU(u),r:um[u]})),
@@ -466,7 +466,7 @@ document.querySelectorAll('.modsec .mod').forEach((e,i)=>{e.classList.add('rv');
 function animBig(){const e=document.getElementById('bigv');if(!e)return;const to=+e.dataset.v,f=e.dataset.f,from=window._bv??0;window._bv=to;if(from===to)return;const t0=performance.now();
 (function s(t){const p=Math.min(1,(t-t0)/900),k=1-Math.pow(1-p,3);e.textContent=Math.round(from+(to-from)*k)+f;if(p<1&&e.isConnected)requestAnimationFrame(s)})(t0)}
 function afterRender(){document.body.classList.toggle('ov',tab=='ov');const st=window.Stage;
-if(st&&document.body.classList.contains('has3d')){if(tab=='ov'&&window._hd){st.setData({pins:_hd.pins,pcs:_hd.pcs});st.focus(HS.u?'u:'+HS.u:HS.c||null);st.show(true)}else st.show(false)}
+if(st&&document.body.classList.contains('has3d')){if(tab=='ov'&&window._hd){st.setData({pins:_hd.pins,pcs:_hd.pcs,sel:HS.u?'u:'+HS.u:HS.c||null});st.focus(HS.u?'u:'+HS.u:HS.c||null);st.show(true)}else st.show(false)}
 if(tab=='ov'){reveal();animBig()}}
 /* ---- toast ---- */
 function toast(t,ms=2800){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';document.body.appendChild(e)}e.textContent=t;e.className='on';clearTimeout(e._t);if(ms)e._t=setTimeout(()=>e.className='',ms)}

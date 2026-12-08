@@ -155,11 +155,9 @@ em.ow,em.ol{font-style:normal;font-weight:600}
 .leg{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;font-weight:500}
 .osc:has(.ow){color:var(--win)}.osc:has(.ol){color:var(--lin)}
 
-/* карта на всю сторінку */
+/* карта на всю сторінку та сучасні GIS-мітки підрозділів */
 .hero{min-height:calc(100vh - 64px);min-height:calc(100dvh - 64px)}
 .hero:after{height:90px}
-.pin:hover{z-index:5}.pin:hover span{opacity:1!important;background:var(--ink);color:#fff}
-.pin span{transition:opacity .2s,background .2s,color .2s,scale .2s}.pin:hover span{scale:1.15}
 @media(min-width:1100px){
  .hero{height:calc(100vh - 64px);min-height:560px;pointer-events:none}
  .hero>.hcards{position:absolute;right:20px;top:20px;bottom:20px;width:280px;flex-direction:column;gap:12px;overflow-y:auto;padding:0;margin:0;pointer-events:auto}
@@ -168,25 +166,92 @@ em.ow,em.ol{font-style:normal;font-weight:600}
 }
 @media(min-width:1100px) and (max-height:850px){.hc .bars,.hc .pbs{display:none}.hc .s3{margin-top:10px}}
 
-/* клік по підрозділу на карті: збільшена зона натискання, плавний зум */
-.pin::before{content:"";position:absolute;left:-8px;top:50%;width:22px;height:22px;margin-top:-11px;border-radius:50%}
-.pin:hover i{box-shadow:0 0 0 7px #e8552d40}.pin i{transition:box-shadow .2s}
-
 body.ov main{pointer-events:none}
 body.ov .modsec{pointer-events:auto}
 
-.pin{transform-origin:4px 50%}
-/* синхронізація точки піна, напівпрозорість при накладанні та виділення ГУ */
-.pin{width:0;height:0;overflow:visible;display:block;transform-origin:0 0;transition:opacity .25s}
-.pin::before{left:0;top:0;width:24px;height:24px;margin:0;transform:translate(-50%,-50%)}
-.pin i{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:8px;height:8px;margin:0;border-radius:50%;background:var(--ac);box-shadow:0 0 0 2px #fff,0 0 0 5px #e8552d2e}
-.pin span{position:absolute;left:11px;top:0;transform:translateY(-50%);transition:opacity .2s,background .2s,color .2s,transform .2s}
-.pin:hover{z-index:20!important;opacity:1!important}
-.pin:hover span{scale:1;transform:translateY(-50%) scale(1.06)}
-.pin.ovl{z-index:1}
+/* Точка-якір рівно на географічних координатах */
+.pin{position:absolute;left:0;top:0;width:0;height:0;overflow:visible;display:block;border:0;background:none;padding:0;cursor:pointer;pointer-events:none;will-change:transform;z-index:2;transition:opacity .25s ease}
+.pin::before{content:"";position:absolute;left:0;top:0;width:24px;height:24px;transform:translate(-50%,-50%);border-radius:50%}
+
+/* Маркер на точці */
+.pin .p-dot{position:absolute;left:0;top:0;width:8px;height:8px;transform:translate(-50%,-50%);border-radius:50%;background:var(--ac);box-shadow:0 0 0 2.5px #fff,0 2px 6px #00000033;transition:transform .22s cubic-bezier(.2,.8,.2,1),box-shadow .22s ease,background .2s}
+.pin.st-ok .p-dot{background:#22a866}
+.pin.st-warn .p-dot{background:#e58b22}
+.pin.st-bad .p-dot{background:#dc3f2b}
+.pin.st-none .p-dot{background:#8a8a93}
+
+/* Лінія-виноска при автоматичному розведенні підписів */
+.pin .p-lead{position:absolute;left:0;top:0;overflow:visible;pointer-events:none;opacity:0;transition:opacity .2s}
+.pin .p-lead line{stroke:#17171a44;stroke-width:1.15;stroke-dasharray:2 2}
+
+/* Компактна GIS-картка підпису */
+.pin .p-card{position:absolute;left:0;top:0;display:inline-flex;align-items:center;gap:6px;background:#fffffff0;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid #00000012;border-radius:10px;padding:4px 8px 4px 7px;box-shadow:0 3px 12px -2px #0000001f,0 1px 2px #0000000d;white-space:nowrap;transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,color .2s,box-shadow .2s,border-color .2s}
+
+/* Кольоровий статус-індикатор біля назви */
+.pin .p-ind{width:6px;height:6px;border-radius:50%;flex:none;background:#8a8a93}
+.pin.st-ok .p-ind{background:#22a866;box-shadow:0 0 0 2px #22a86626}
+.pin.st-warn .p-ind{background:#e58b22;box-shadow:0 0 0 2px #e58b2229}
+.pin.st-bad .p-ind{background:#dc3f2b;box-shadow:0 0 0 2px #dc3f2b29}
+
+/* Назва підрозділу */
+.pin .p-name{font:500 12.5px/1.15 Inter,system-ui,sans-serif;color:#1c1c20;letter-spacing:-.01em}
+
+/* Окремий кольоровий бейдж відсотка */
+.pin .p-val{font:600 11.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:2px 6px;border-radius:6px;background:#f2f2f5;color:#55555d}
+.pin.st-ok .p-val{background:#22a86617;color:#17824d}
+.pin.st-warn .p-val{background:#f096281c;color:#b8620c}
+.pin.st-bad .p-val{background:#e8552d1a;color:#c4331d}
+
+/* Виділення ГУ (Головного управління) та вибраного підрозділу */
 .pin.hq{z-index:6}
-.pin.hq i{width:11px;height:11px;background:var(--ink);box-shadow:0 0 0 2.5px #fff,0 0 0 6px #e8552d66}
-.pin.hq span{left:13px;background:var(--ink);color:#fff;font-weight:600;padding:4px 12px;box-shadow:0 6px 20px #17171a44;border:1px solid #ffffff22}
-.pin.hq span b{color:#ff8c6b}
-.pin.hq:hover span{background:var(--ac);color:#fff}
-.pin.hq:hover span b{color:#fff}
+.pin.hq .p-dot{width:10px;height:10px;background:#17171a;box-shadow:0 0 0 2.5px #fff,0 0 0 5px #17171a26}
+.pin.hq .p-card{background:#1c1c21f5;border-color:#ffffff24;box-shadow:0 6px 20px -4px #17171a4d}
+.pin.hq .p-name{color:#fff;font-weight:600}
+.pin.hq .p-val{background:#ffffff1a;color:#ffd0c2}
+.pin.hq.st-ok .p-val{background:#35c47c2b;color:#7ef2b6}
+.pin.hq.st-warn .p-val{background:#f0a23b30;color:#ffd08a}
+.pin.hq.st-bad .p-val{background:#e8552d3b;color:#ff9e85}
+
+.pin.sel{z-index:12!important}
+.pin.sel .p-dot{width:11px;height:11px;background:var(--ac);box-shadow:0 0 0 3px #fff,0 0 0 7px #e8552d44}
+.pin.sel .p-card{background:#17171a;border-color:var(--ac);box-shadow:0 10px 26px -4px #17171a66,0 0 0 2px #e8552d33}
+.pin.sel .p-name{color:#fff;font-weight:600}
+.pin.sel .p-val{background:var(--ac);color:#fff}
+
+/* Ефект наведення */
+.pin:hover{z-index:25!important;opacity:1!important}
+.pin:hover .p-dot{transform:translate(-50%,-50%) scale(1.35);box-shadow:0 0 0 3px #fff,0 0 0 7px #e8552d38}
+.pin:hover .p-card{background:#17171a;border-color:#17171a;box-shadow:0 12px 28px -6px #00000047}
+.pin:hover .p-name{color:#fff}
+.pin:hover .p-val{background:#ffffff24;color:#fff}
+.pin:hover .p-lead{opacity:1!important}
+.pin:hover .p-lead line{stroke:#17171a99}
+
+/* Адаптація до масштабу (LOD) */
+.pins.lod-far .pin:not(.hq):not(.sel):not(:hover) .p-val{display:none}
+.pins.lod-far .pin:not(.hq):not(.sel):not(:hover) .p-card{padding:3px 7px;border-radius:8px}
+.pins.lod-far .pin:not(.hq):not(.sel):not(:hover) .p-name{font-size:11.5px}
+.pin.dot-only:not(:hover) .p-card{opacity:0;pointer-events:none;transform:translate(8px,-50%) scale(.9)!important}
+.pin.dot-only:hover .p-card{opacity:1;pointer-events:auto;transform:translate(12px,-50%) scale(1)!important}
+
+.pins.lod-close .pin .p-card{padding:5px 10px 5px 8px;border-radius:11px}
+.pins.lod-close .pin .p-name{font-size:13px}
+.pins.lod-close .pin .p-val{font-size:12px;padding:2.5px 7px}
+
+@media(max-width:700px){
+ .pin .p-card{padding:3px 6px 3px 6px;border-radius:8px;gap:4px}
+ .pin .p-name{font-size:11.5px}
+ .pin .p-val{font-size:10.5px;padding:1.5px 5px}
+}
+
+/* Панель керування масштабом карти (HUD) */
+.map-hud{position:absolute;left:28px;bottom:28px;z-index:15;display:inline-flex;align-items:center;gap:2px;background:#ffffffeb;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid #00000010;border-radius:999px;padding:4px;box-shadow:0 8px 26px -8px #0000002e;pointer-events:auto;transition:opacity .3s ease}
+.map-hud button{width:30px;height:30px;border:0;background:none;border-radius:999px;font:600 15px/1 Inter,system-ui,sans-serif;color:var(--t);cursor:pointer;display:grid;place-items:center;transition:background .15s,color .15s,transform .15s}
+.map-hud button:hover{background:#f1f1f4;color:#000}
+.map-hud button:active{transform:scale(.92)}
+.map-hud .zm-v{min-width:44px;text-align:center;font:600 11.5px/1 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;color:var(--m);user-select:none}
+@media(max-width:700px){
+ .map-hud{left:14px;bottom:auto;top:172px;padding:3px}
+ .map-hud button{width:28px;height:28px;font-size:14px}
+ .map-hud .zm-v{min-width:38px;font-size:11px}
+}
