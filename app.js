@@ -21,7 +21,7 @@ function parse(rows,u,title){const label=col(u.name),hi=rows.findIndex(r=>r.some
 const m=hmap(rows[hi]),out=[];let dept='',maxNo=0;
 for(let i=hi+1;i<rows.length;i++){const r=rows[i].map(x=>String(x??'').trim()),ne=r.filter(Boolean);if(!ne.length)continue;
 if(ne.length==1&&!/^\d+$/.test(ne[0])){dept=ne[0];continue}
-if(!/^\d+$/.test(r[0]))continue;
+if(!/^\d+$/.test(r[0])&&!['model','inv','name','mac','ip'].some(k=>k in m&&r[m[k]]&&r[m[k]]!='-'))continue;
 const o={id:label+'#'+i,unit:label,group:u.group||'Інше',dept,_row:i};maxNo=Math.max(maxNo,parseInt(r[0])||0);for(const k in m)o[k]=(r[m[k]]||'').replace(/^-$/,'');
 if(!(o.model||o.person||o.pos||o.inv))continue;if(!o.dept&&/^(Відділ|Сектор)\s*№?\s*\d/i.test(o.note||''))o.dept=o.note;
 FIELDS.forEach(([k])=>{if(!(k in o))o[k]=''});out.push(o)}
