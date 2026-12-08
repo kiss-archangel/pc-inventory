@@ -1,4 +1,4 @@
-const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v9';
+const CFG0=window.APP_CONFIG||{};document.title='Облік ПК · Агенти захисту · v10';
 const ID0=CFG0.sheetId||'';
 const GR={'ГУ':['ГУ','РЦУНС','ЦОЗ ЕК та ІТ'],
 '3 ДПРЗ':['1 ДПРЧ (м. Рівне)','2 ДПРЧ  (м. Рівне)','3 ДПРЧ   (м. Рівне)','4 ДПРЧ (с-ще. Клевань)','5 ДПРЧ    (м. Дубно)','6 ДПРЧ (с-ще. Млинів)','7 ДПРЧ   (м. Радивилів)','17 ДПРЧ   (м. Острог)','18 ДПРЧ   (м. Здолбунів)','24 ДПРЧ (с-ще. Демидівка)','25 ДПРЧ   (м. Рівне)','26 ДПРЧ (с-ще. Мізоч)','1 ДПРП   (с.Деражне)','2 ДПРП   (с. Козин)','5 ДПРП (с-ще. Квасилів)','6 ДПРП (с-ще.Острожець)','ЧСТ (3ДПРЗ)'],
@@ -18,14 +18,14 @@ function hmap(h){const m={};h.forEach((x,i)=>{x=col(x).toLowerCase();let k=null;
 if(x.includes('модель пк'))k='model';else if(x.includes('тип пк'))k='type';else if(x.includes('посада'))k='pos';else if(x.includes('закріплена'))k='person';else if(x.includes('інвентар'))k='inv';else if(x.includes('матеріальна'))k='mol';else if(x.includes('отримано'))k='recv';else if(x.includes('примітки'))k='note';else if(x.includes('модель процесора'))k='cpu';else if(x.includes('дата випуску'))k='rel';else if(x.includes('назва пк'))k='name';else if(x.includes('адреса')&&(x.includes('ір')||x.includes('ip')))k='ip';else if(x.includes('адреса')&&x.includes('мас'))k='mac';else if(x.includes('windw')||x.includes('windows'))k='win';else if(x.includes('ubuntu'))k='ubu';else if(x.includes('наявність'))k='agent';else if(x.includes('версія аг'))k='ver';
 if(k&&!(k in m))m[k]=i});return m}
 function parse(rows,u,title){const label=col(u.name),hi=rows.findIndex(r=>r.some(c=>col(c).toLowerCase().includes('модель пк')));if(hi<0)return[];
-const m=hmap(rows[hi]),out=[];let dept='',maxNo=0;
+const m=hmap(rows[hi]),out=[],un=[];let dept='',maxNo=0;
 for(let i=hi+1;i<rows.length;i++){const r=rows[i].map(x=>String(x??'').trim()),ne=r.filter(Boolean);if(!ne.length)continue;
 if(ne.length==1&&!/^\d+$/.test(ne[0])){dept=ne[0];continue}
-if(!/^\d+$/.test(r[0])&&!['model','inv','name','mac','ip'].some(k=>k in m&&r[m[k]]&&r[m[k]]!='-'))continue;
+if(!/^\d+$/.test(r[0])){if(ne.length>1)un.push({row:i+1,t:ne.slice(0,4).join(' · ').slice(0,90)});continue}
 const o={id:label+'#'+i,unit:label,group:u.group||'Інше',dept,_row:i};maxNo=Math.max(maxNo,parseInt(r[0])||0);for(const k in m)o[k]=(r[m[k]]||'').replace(/^-$/,'');
-if(!(o.model||o.person||o.pos||o.inv))continue;if(!o.dept&&/^(Відділ|Сектор)\s*№?\s*\d/i.test(o.note||''))o.dept=o.note;
+if(!o.dept&&/^(Відділ|Сектор)\s*№?\s*\d/i.test(o.note||''))o.dept=o.note;
 FIELDS.forEach(([k])=>{if(!(k in o))o[k]=''});out.push(o)}
-if(title)SM[label]={title,map:m,ncols:Math.max(rows[hi].length,...Object.values(m).map(x=>x+1)),maxNo};return out}
+NN[label]=un;if(title)SM[label]={title,map:m,ncols:Math.max(rows[hi].length,...Object.values(m).map(x=>x+1)),maxNo};return out}
 async function getSheet(n){const b=`https://docs.google.com/spreadsheets/d/${cfg.id}/gviz/tq?tqx=out:csv&sheet=`;
 let r=await fetch(b+encodeURIComponent(n));if(!r.ok&&col(n)!==n)r=await fetch(b+encodeURIComponent(col(n)));if(!r.ok)throw new Error('HTTP '+r.status);return r.text()}
 /* ---- структура з аркуша «Загальна»: загони, підрозділи, порядок ---- */
@@ -69,12 +69,14 @@ async function refresh(force){if(!tok&&RF.snap&&!cfg.api){dot('ok','Дані з�
  finally{RF.busy=0;if(RF.again){RF.again=0;refresh()}}}
 let tok=(()=>{try{const o=JSON.parse(sessionStorage.getItem('pcinv.tok')||'null');return o&&o.e>Date.now()+60000?o.t:null}catch(e){return null}})();
 async function viaOAuth(){const h={Authorization:'Bearer '+tok},B='https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id;
-const chk=async r=>{if(r.status==401){tok=null;try{sessionStorage.removeItem('pcinv.tok')}catch(e){}throw new Error('Сесія Google закінчилась — увійдіть знову')}if(!r.ok)throw new Error('Sheets API '+r.status+(r.status==403?' (немає доступу до таблиці або не ввімкнено Google Sheets API)':''));return r.json()};
+const chk=async r=>{if(r.status==401){tok=null;try{sessionStorage.removeItem('pcinv.tok')}catch(e){}setTimeout(renewTok,0);throw new Error('Сесія Google закінчилась — увійдіть знову')}if(!r.ok)throw new Error('Sheets API '+r.status+(r.status==403?' (немає доступу до таблиці або не ввімкнено Google Sheets API)':''));return r.json()};
 const meta=(await chk(await fetch(B+'?fields=sheets.properties(sheetId,title)',{headers:h}))).sheets,names=meta.map(x=>x.properties.title),o={};meta.forEach(x=>GIDS[x.properties.title]=x.properties.sheetId);
 for(let i=0;i<names.length;i+=12){const ch=names.slice(i,i+12),q=ch.map(n=>'ranges='+encodeURIComponent("'"+n.replace(/'/g,"''")+"'")).join('&');
 const j=await chk(await fetch(B+'/values:batchGet?'+q,{headers:h}));j.valueRanges.forEach((v,k)=>o[ch[k]]=v.values||[])}return o}
 function dot(c,t){$('#dot').className='dot '+c;$('#stt').textContent=t}
-function auto(){clearInterval(timer);if(cfg.every>0)timer=setInterval(()=>{if(src=='sheet'&&!window._sw&&!document.hidden&&(tok||cfg.api))refresh()},cfg.every*1000)}
+function auto(){clearInterval(timer);const ev=Math.max(10,+cfg.every||20);timer=setInterval(()=>{if(src!='sheet'||window._sw||document.hidden)return;if(tok||cfg.api)refresh();else{renewTok();if(RF.snap)snapSync();else if(!cfg.cid)refresh()}},ev*1000)}
+function renewTok(){if(tok||RF.rnb||!window.google||!cfg.cid||!localStorage.getItem('pcinv.gok'))return;RF.rnb=1;setTimeout(()=>RF.rnb=0,30000);try{initTC();tc&&tc.requestAccessToken({prompt:''})}catch(e){}}
+async function snapSync(){if(tok)return;const b=+RF.snapT||0;await snapPull();if((+RF.snapT||0)!==b)render()}
 function importFile0(f){const rd=new FileReader();rd.onload=e=>{const wb=XLSX.read(e.target.result,{type:'array'});let all=[];
 wb.SheetNames.forEach(n=>{let u=cfg.units.find(x=>col(x.name)==col(n));if(!u){u={name:n,group:'Інше'}}
 const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:false,defval:''});const rc=parse(rows,u);if(rc.length){all.push(...rc);if(!cfg.units.includes(u))cfg.units.push(u)}});
@@ -82,7 +84,7 @@ base=all;src='file';normUnits();dot('ld','Із файлу: '+f.name);render()};r
 function loadXLSX(){return window.XLSX?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('Не вдалося завантажити бібліотеку XLSX'));document.head.appendChild(s)})}
 function importFile(f){if(f)loadXLSX().then(()=>importFile0(f)).catch(e=>alert(e.message))}
 /* ---------- derived ---------- */
-const osOf=r=>r.win&&r.win!='-'?'Windows':r.ubu&&r.ubu!='-'?'Linux':'Невідомо';
+const osOf=r=>/windows|^\s*(7|8|10|11)\b/i.test(r.win||'')?'Windows':col(r.ubu)&&col(r.ubu)!='-'?'Linux':'Невідомо';
 const agOf=r=>/так/i.test(r.agent)||!!r.ver||/trelix|cortex/i.test(r.agent);
 const verOf=r=>r.ver||(/так/i.test(r.agent)?'':r.agent)||'';
 const nm=s=>String(s||'').replace(/[^0-9a-f]/gi,'').toUpperCase();
@@ -277,7 +279,8 @@ function del(id){if(!canEdit()||!confirm('Видалити запис з таб�
  render();setSync();pqRun()}
 function reconCard(L){const st=cfg.struct;if(!st||!st.length)return'';const rk={};L.forEach(r=>{const x=rk[r.unit]=rk[r.unit]||{t:0,l:0,w:0};x.t++;const o=osOf(r);if(o=='Linux')x.l++;else if(o=='Windows')x.w++});
  const rows=st.filter(e=>e.title).map(e=>({e,x:rk[col(e.title)]||{t:0,l:0,w:0}})),bad=rows.filter(y=>y.x.t!==y.e.total||y.x.l!==y.e.linux||y.x.w!==y.e.win);
- return`<div class="card" style="margin-top:18px"><h2>Звірка з аркушем «Загальна»</h2><p class="mu">${bad.length?`Розбіжностей: ${bad.length} із ${rows.length} підрозділів. «Загальна» в таблиці рахується формулами, а сайт — за рядками аркушів підрозділів; різниця зазвичай означає помилку у формулах або в самих рядках.`:`Усі ${rows.length} підрозділів збігаються із «Загальна» ✓`}</p>${bad.length?`<div class="tw"><table><tr><th>Підрозділ</th><th>ПК: сайт / «Загальна»</th><th>Linux</th><th>Windows</th></tr>${bad.map(y=>`<tr><td>${esc(shortU(y.e.name))}</td>${[[y.x.t,y.e.total],[y.x.l,y.e.linux],[y.x.w,y.e.win]].map(([a,b])=>`<td class="${a!==b?'nc':''}"><b>${a}</b> / ${b}</td>`).join('')}</tr>`).join('')}</table></div>`:''}</div>`}
+ return`<div class="card" style="margin-top:18px"><h2>Звірка з аркушем «Загальна»</h2><p class="mu">Разом: сайт <b>${L.length}</b> / «Загальна» <b>${rows.reduce((a,y)=>a+y.e.total,0)}</b></p><p class="mu">${bad.length?`Розбіжностей: ${bad.length} із ${rows.length} підрозділів. «Загальна» в таблиці рахується формулами, а сайт — за рядками аркушів підрозділів; різниця зазвичай означає помилку у формулах або в самих рядках.`:`Усі ${rows.length} підрозділів збігаються із «Загальна» ✓`}</p>${bad.length?`<div class="tw"><table><tr><th>Підрозділ</th><th>ПК: сайт / «Загальна»</th><th>Linux</th><th>Windows</th></tr>${bad.map(y=>`<tr><td>${esc(shortU(y.e.name))}</td>${[[y.x.t,y.e.total],[y.x.l,y.e.linux],[y.x.w,y.e.win]].map(([a,b])=>`<td class="${a!==b?'nc':''}"><b>${a}</b> / ${b}</td>`).join('')}</tr>`).join('')}</table></div>`:''}${nnHtml()}</div>`}
+function nnHtml(){const a=Object.entries(NN).filter(([,v])=>v.length);return a.length?`<p class="mu" style="margin-top:12px">Рядки без № у колонці A (у «Загальна» не рахуються, на сайті не показані): <b>${a.reduce((n,[,v])=>n+v.length,0)}</b>. ${a.map(([u,v])=>esc(shortU(u))+': '+v.map(x=>'рядок '+x.row).join(', ')).join('; ')}</p>`:''}
 function exp(){const FF=FIELDS.filter(([k])=>!hk().has(k)),L=data(),q=v=>'"'+String(v??'').replace(/"/g,'""')+'"',hd=[...FF.map(f=>f[1]),'ОС'];
 const t='\ufeff'+[hd.map(q).join(','),...L.map(r=>[...FF.map(([k])=>q(r[k])),q(osOf(r))].join(','))].join('\n');
 const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'text/csv'}));a.download='pc-inventory.csv';a.click()}
@@ -456,7 +459,7 @@ if(tab=='ov'){reveal();animBig()}}
 /* ---- toast ---- */
 function toast(t,ms=2800){let e=document.getElementById('toast');if(!e){e=document.createElement('div');e.id='toast';document.body.appendChild(e)}e.textContent=t;e.className='on';clearTimeout(e._t);if(ms)e._t=setTimeout(()=>e.className='',ms)}
 /* ---- запис у Google-таблицю ---- */
-const SM={},GIDS={},WB={busy:0},HEADERS=['№','Посада','Закріплена особа','Модель ПК','Тип ПК','Інвентарний номер','Матеріальна особа','Отримано та введено в експлуатацію','Примітки','Модель процесора (CPU)','Орієнтовна дата випуску пристрою','Назва ПК','ІР адреса','МАС адреса','Операційна система Windwos (зазначити версію)','Операційна система Ubuntu (зазначити версію)','Наявність агенту захисту','Версія Агенту захисту'];
+const SM={},GIDS={},NN={},WB={busy:0},HEADERS=['№','Посада','Закріплена особа','Модель ПК','Тип ПК','Інвентарний номер','Матеріальна особа','Отримано та введено в експлуатацію','Примітки','Модель процесора (CPU)','Орієнтовна дата випуску пристрою','Назва ПК','ІР адреса','МАС адреса','Операційна система Windwos (зазначити версію)','Операційна система Ubuntu (зазначити версію)','Наявність агенту захисту','Версія Агенту захисту'];
 const colL=n=>{let s='';n++;while(n>0){const r=(n-1)%26;s=String.fromCharCode(65+r)+s;n=Math.floor((n-1)/26)}return s},qs=t=>"'"+t.replace(/'/g,"''")+"'",canWrite=()=>!!tok&&!!window._oa&&cfg.sheetWrite!==false;
 /* ---- двостороння синхронізація з Google-таблицею ---- */
 class SE extends Error{constructor(m,kind,data){super(m);this.kind=kind;this.data=data}}
@@ -469,7 +472,7 @@ const locate=(arr,op)=>{const c=arr.filter(r=>r._row>=0&&r.unit==op.unit&&idMatc
  const f=arr.find(r=>r._row===op.row&&r.unit==op.unit&&IDF.filter(k=>!(op.ch&&k in op.ch)&&nv(r[k])===nv(op.snap[k])).length>=Math.min(3,IDF.filter(k=>!(op.ch&&k in op.ch)&&nv(op.snap[k])).length));return f||null};
 const canQueue=()=>cfg.sheetWrite!==false&&(!!tok||!!localStorage.getItem('pcinv.gok'));
 async function sh(method,path,body){let r;try{r=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+cfg.id+path,{method,headers:{Authorization:'Bearer '+tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})}catch(e){throw new SE('Немає зв’язку з Google','net')}
- if(r.status==401){tok=null;try{sessionStorage.removeItem('pcinv.tok')}catch(e){}window._oa=false;updG();throw new SE('Сесія Google закінчилась — увійдіть знову','auth')}
+ if(r.status==401){tok=null;try{sessionStorage.removeItem('pcinv.tok')}catch(e){}setTimeout(renewTok,0);window._oa=false;updG();throw new SE('Сесія Google закінчилась — увійдіть знову','auth')}
  if(r.status==403)throw new SE('Немає права запису в таблицю (403)','perm');
  if(r.status==429||r.status>=500)throw new SE('Google тимчасово недоступний ('+r.status+')','net');
  if(!r.ok)throw new SE('Sheets API '+r.status,'fatal');return r.json()}
@@ -493,7 +496,7 @@ async function runOp(op){
  const diffs=Object.keys(op.ch).filter(k=>nv(r[k])!==nv(op.base[k])&&nv(r[k])!==nv(op.ch[k]));
  if(diffs.length&&!op.force)throw new SE('Дані в таблиці змінено іншим користувачем','conflict',{diffs:diffs.map(k=>({k,mine:op.ch[k],theirs:r[k]}))});
  await writeCells(op.unit,r._row,op.ch)}
-async function pqRun(){if(PQ.running||!PQ.length)return;if(!tok){setSync();return}PQ.running=1;let done=0,cf=0;
+async function pqRun(){if(PQ.running||!PQ.length)return;if(!tok){setSync();renewTok();return}PQ.running=1;let done=0,cf=0;
  try{while(PQ.length){const op=PQ[0];if(op.fatal||(op.conflict&&!op.force)||op.next>Date.now())break;
   try{await runOp(op);PQ.shift();sv('pq',PQ);done++}
   catch(e){op.err=e.message;if(e.kind=='conflict'){op.conflict=e.data||{};op.force=false;cf++}else if(e.kind=='net'){op.tries=(op.tries||0)+1;op.next=Date.now()+[5,15,30,60,120,300][Math.min(op.tries-1,5)]*1000}else if(e.kind!='auth')op.fatal=1;sv('pq',PQ);break}}}
@@ -502,7 +505,7 @@ const qpush=o=>{PQ.push({id:uid(),tries:0,next:0,t:Date.now(),...o});sv('pq',PQ)
 const qAdd=rec=>qpush({type:'add',unit:rec.unit,rec:cleanRec(rec)}),qDel=r=>qpush({type:'del',unit:r.unit,row:r._row,snap:pickId(r)}),
 qEdit=(r,ch)=>qpush({type:'edit',unit:r.unit,row:r._row,snap:pickId(r),base:Object.fromEntries(Object.keys(ch).map(k=>[k,nv(r[k])])),ch,full:cleanRec(r)});
 function setSync(){const c=PQ.filter(o=>o.conflict&&!o.force).length,f=PQ.filter(o=>o.fatal).length;
- if(c)dot('er','⚠ Конфлікт змін: '+c+' · натисніть');else if(f)dot('er','⚠ Не записано: '+f+' · натисніть');else if(PQ.length)dot('ld','⏳ Очікує запису: '+PQ.length+(PQ[0].err?' ('+PQ[0].err+')':''));else if(RF.last)dot('ok','Синхронізовано '+RF.last.toLocaleTimeString('uk')+(canWrite()?' · ✎':''));updG()}
+ if(c)dot('er','⚠ Конфлікт змін: '+c+' · натисніть');else if(f)dot('er','⚠ Не записано: '+f+' · натисніть');else if(PQ.length&&!tok)dot('er','⚠ Зміни лише на цьому пристрої ('+PQ.length+') — увійдіть через Google (🔑), щоб записати в таблицю');else if(PQ.length)dot('ld','⏳ Очікує запису: '+PQ.length+(PQ[0].err?' ('+PQ[0].err+')':''));else if(RF.last)dot('ok','Синхронізовано '+RF.last.toLocaleTimeString('uk')+' · '+base.length+' ПК'+(canWrite()?' · ✎':''));updG()}
 function updG(){const b=document.getElementById('gbtn');if(b)b.style.display=(cfg.cid&&!tok)?'':'none'}
 const opName=o=>({edit:'Зміна ПК',add:'Новий ПК',del:'Видалення ПК'}[o.type])+' · '+shortU(o.unit)+' · '+(o.type=='add'?(o.rec.name||o.rec.person||o.rec.model||''):(o.snap.name||o.snap.person||o.snap.model||o.snap.inv||''));
 function syncDlg(){const d=$('#dlg'),fn=k=>(FIELDS.find(f=>f[0]==k)||[0,k])[1];
